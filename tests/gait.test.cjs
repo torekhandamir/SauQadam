@@ -87,3 +87,10 @@ test('Stationary cow with a single abrupt leg movement has no repeated steps',()
   s[15].pp[7][0]+=40;
   assert.equal(Gait.analyse(s,'follow').best,null);
 });
+test('Window ranking keeps both leg pairs and does not discard a cycle that starts mid-stride',()=>{
+  const s=walk({speed:0,seconds:6});
+  const r=Gait.analyse(s,'follow').best;
+  assert.ok(r);
+  assert.equal(r.pairs.length,2);
+  assert.ok(r.cycles.reduce((a,b)=>a+b,0)>=6);
+});

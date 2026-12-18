@@ -128,8 +128,30 @@ const Gait = (() => {
     finish();
     const noise=residuals.length?median(residuals):null;
     const periods=events.map(([a,b])=>b-a);
-    const period=periods.length?median(periods):null;
+    let period=periods.length?median(periods):null;
     const consistent=events.filter(([a,b])=>Math.abs(b-a-period)<=.36*period);
+    // A clip can begin in the middle of a stride. In that case the first
+    // low-to-high crossing is absent even though repeated maxima are clear.
+    // Use maxima only as a conservative fallback and require two intervals.
+    if (consistent.length===0 && values.length>=12 && amplitude>=.105) {
+      const smooth=observed.map((s,i)=>median(observed.slice(Math.max(0,i-1),i+2)
+        .map(q=>q.relative[j])));
+      const peaks=[];
+      for(let i=1;i<smooth.length-1;i++) {
+        if(smooth[i]>=smooth[i-1] && smooth[i]>smooth[i+1] &&
+           smooth[i]-Math.min(...smooth.slice(Math.max(0,i-4),Math.min(smooth.length,i+5)))>=.18*amplitude &&
+           (!peaks.length || observed[i].time-observed[peaks.at(-1)].time>=.42))
+          peaks.push(i);
+      }
+      const peakPeriods=peaks.slice(1).map((i,k)=>observed[i].time-observed[peaks[k]].time);
+      const peakPeriod=peakPeriods.length?median(peakPeriods):null;
+      const peakEvents=peakPeriods.map((d,k)=>[observed[peaks[k]].time,observed[peaks[k+1]].time])
+        .filter(([a,b])=>peakPeriod && Math.abs((b-a)-peakPeriod)<=.36*peakPeriod);
+      if(peakEvents.length>=2) {
+        consistent.push(...peakEvents);
+        period=peakPeriod;
+      }
+    }
     const good=observed.length>=.65*clip.length && amplitude>=.105 && noise!=null &&
       amplitude>5*noise && consistent.length>0;
     return {amplitude,noise,observed:observed.length,period,events:consistent,good};
@@ -204,7 +226,15 @@ const Gait = (() => {
       group.push(s);lastGood=s;
     }
     finish();
-    const best=segments.filter(r=>!r.reasons.length).sort((a,b)=>b.sec*b.fraction-a.sec*a.fraction)[0]||null;
+    const best=segments.filter(r=>!r.reasons.length).sort((a,b)=>{
+      const pairDelta=b.pairs.length-a.pairs.length;
+      if(pairDelta)return pairDelta;
+      const cyclesA=a.cycles.reduce((sum,n)=>sum+n,0),cyclesB=b.cycles.reduce((sum,n)=>sum+n,0);
+      if(cyclesB!==cyclesA)return cyclesB-cyclesA;
+      const minA=Math.min(...a.cycles),minB=Math.min(...b.cycles);
+      if(minB!==minA)return minB-minA;
+      return b.sec*b.fraction-a.sec*a.fraction;
+    })[0]||null;
     return {best,segments};
   }
   return {analyse,orient,feet,names};
