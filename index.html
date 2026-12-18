@@ -1,0 +1,74 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SauQadam · Анализ видео</title>
+<link rel="stylesheet" href="styles.css">
+<main><header><b class="logo">Sau<span>Qadam</span></b><nav id="vTabs"><button class="sel" id="tabVideo">Моё видео</button><button id="tabDemo">Примеры и CSV</button></nav></header>
+<div id="videoPane">
+<h1>Анализ походки по видео</h1>
+<p class="hint">Снимите одну корову сбоку, от головы до копыт. Выберите, как двигалась камера во время съёмки.</p>
+<div class="options">
+<label for="camera">Режим съёмки</label>
+<select id="camera"><option value="follow">Камера следует за коровой</option><option value="static">Камера неподвижна</option></select>
+<label class="debug"><input type="checkbox" id="debug"> Отладка</label>
+</div>
+<section><article id="dropTarget">
+<div class="line"><span id="fileTitle">Видео прохода</span><button id="replaceClip" hidden>Заменить</button></div>
+<div id="dropper"><svg viewBox="0 0 100 60" fill="none" aria-hidden="true"><g stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path stroke="#84aeff" d="M17 10L8 34L15 51M65 12L51 36L46 53"/><path stroke="#6debc4" d="M17 10L24 34L29 50M65 12L67 34L74 53"/><path stroke="#ffda80" d="M17 10L39 7L65 12L80 13L92 29"/></g><g fill="#e2fff4"><circle cx="17" cy="10" r="3.5"/><circle cx="65" cy="12" r="3.5"/><circle cx="39" cy="7" r="3"/><circle cx="80" cy="13" r="3"/><circle cx="92" cy="29" r="3"/></g></svg>
+<strong>Перетащите ролик сюда</strong><small>Лучше всего MP4 (H.264), около 10 секунд</small><button id="pickClip">Выбрать видео</button><small>От 3 до 20 секунд</small></div>
+<input id="videoInput" type="file" accept="video/*,.mov,.m4v" hidden>
+<video id="clip" muted playsinline preload="auto" hidden></video>
+<canvas id="stage" width="960" height="540" hidden></canvas>
+<div id="videoToolbar" hidden>
+<div class="controls"><button id="vPlay">Пуск</button><input id="vSeek" type="range" min="0" max="10" value="0" step="0.01" aria-label="Время"><small id="vTime">0,0 с</small><select id="vRate" aria-label="Скорость"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select><button id="vMode">Только скелет</button></div>
+</div>
+<small id="vTip">Видео остаётся в браузере. Для первого запуска нужны модели.</small></article>
+<aside><div class="tag muted">Проверка прохода</div><h2 id="vConclusion">Нужна запись</h2>
+<div class="risk"><span>Риск нарушения походки</span><strong id="vBadge">Нет данных</strong></div>
+<div id="vStatus" role="status">После выбора файла программа найдёт корову, отметит суставы и выберет непрерывный участок ходьбы.</div>
+<progress id="vLoader" hidden max="1" value="0"></progress>
+<div id="vWarnings">Ищем повторяющиеся шаги по движению копыт относительно корпуса. Оценка риска доступна для координат T-LEAP.</div>
+<div id="vActions"><button id="stopClip" hidden>Остановить</button><button id="vSegment" hidden>Смотреть фрагмент</button><button id="vSave" hidden>Координаты CSV</button><button id="vFrame" hidden>Сохранить кадр</button><button id="vMovie" hidden>Скачать видео со скелетом</button></div>
+<span class="hint" id="saveMsg" role="status"></span>
+<button id="retry" class="primary" hidden>Запустить повторно</button>
+</aside></section>
+<details id="diagnostics" hidden open><summary>Диагностика</summary>
+<p id="debugSummary">Загрузите видео, чтобы проверить обработку.</p>
+<div class="controls"><button id="frames" disabled>Кадры CSV</button><button id="segments" disabled>Участки CSV</button></div></details>
+<p id="vHint">Нужно не менее 3 секунд ходьбы в профиль. Подходят оба направления. Сначала загружаются модели, около 68 МБ плюс движок ONNX.</p>
+<details id="vAdvanced"><summary>Загрузка моделей вручную</summary>
+<p>Если автоматическая загрузка не сработала, скачайте оба файла, выберите их ниже и повторите анализ. Движок загружается из папки models или по сети.</p>
+<p><a href="https://huggingface.co/unileon-robotics/YOLO8-ONNX/resolve/main/yolov8n-seg.onnx" target="_blank" rel="noopener">1. yolov8n-seg.onnx</a>　<input type="file" accept=".onnx" id="loadDet"></p>
+<p><a href="https://huggingface.co/hr16/UnJIT-DWPose/resolve/main/rtmpose-m_ap10k_256.onnx" target="_blank" rel="noopener">2. rtmpose-m_ap10k_256.onnx</a>　<input type="file" accept=".onnx" id="loadPose"></p>
+</details>
+<details><summary>Как читать результат</summary>
+<p>Жёлтые точки обозначают верхний контур спины, бирюзовые и голубые линии — конечности. Если на кадре видна лишь часть точек, он может быть исключён из расчёта. Разметка в плеере показывает ближайший обработанный кадр.</p>
+<p>Модель YOLOv8n-seg ищет корову и её силуэт. RTMPose AP-10K оценивает 17 ориентиров. Контур спины получен по силуэту. Белое кольцо обозначает кратко восстановленное копыто. Ориентиры AP-10K отличаются от T-LEAP, поэтому для видео балл риска не рассчитывается.</p>
+<p>Это экспериментальная замена исходного трекера T-LEAP. Результаты на готовых координатах не измеряют качество анализа MP4. При скользящих точках, смене животного, повороте или перекрытии ног не используйте оценку. Сверяйте наблюдения со специалистом.</p>
+</details></div><div id="demoPane" hidden>
+<header><small>Исследовательский прототип · Анализ координат</small><button id="batch">Проверить 54 прохода ↗</button></header>
+<h1>Кого отправить на осмотр?</h1>
+<nav class="tabs"><button data-v="016">Проход 016</button><button data-v="013">Проход 013</button><button data-v="140">Проход 140</button><button data-v="141">Проход 141</button><button id="upload">↑ Свой CSV</button><input id="file" type="file" accept=".csv" hidden></nav>
+<p id="note" role="alert"></p>
+<section><article>
+<div class="line"><strong id="animal"></strong><small id="source"></small></div>
+<canvas width="1360" height="710" id="view" aria-label="Схема реального движения по координатам суставов"></canvas>
+<div class="legend"><span style="--c:#62efc6">Левые ноги</span><span style="--c:#82acff">Правые ноги</span><span style="--c:#fcd677">Голова и спина</span></div>
+<div class="controls"><button id="play">Пауза</button><input type="range" min="0" value="0" id="seek" aria-label="Кадр"><small id="frame"></small><select id="rate" aria-label="Скорость"><option value=".25">¼×</option><option value=".5" selected>½×</option><option value="1">1×</option></select></div></article>
+<aside><div class="tag muted">Random Forest · 260 деревьев</div>
+<h2 id="conclusion" aria-live="polite">Ожидает анализа</h2>
+<div class="line"><span id="score">—</span><span class="muted">Порог 0,42</span></div>
+<div><div class="meter"><span id="dot" hidden></span></div><div class="line muted"><span>0</span><span>Балл модели</span><span>1</span></div></div>
+<p class="muted">Модель оценивает весь проход по 82 признакам. Балл показывает силу сигнала и не равен вероятности болезни.</p>
+<div style="margin-top:auto"><button class="primary" id="go">Запустить анализ</button><button id="reveal" disabled>Сверить с разметкой</button></div>
+<div id="result" hidden></div></aside></section>
+<details id="details"><summary>Проверка на 21 корове вне обучения</summary>
+<p class="muted sub">«Проверить 54 прохода» заново рассчитывает балл каждого прохода в этом браузере. Исходная оценка 1 соответствует отсутствию сигнала, 2–4 — направлению на проверку. Цветом отмечены ошибки.</p>
+<div id="metrics"></div><div class="report" id="report"></div></details>
+<footer>Движение восстановлено из координат T-LEAP. Работа с камерой в этом тесте не проверяется. В схеме четыре примера с 17 точками, для расчёта используются девять. Источник — <a href="https://github.com/hrussel/lstm-lameness-detection" target="_blank" rel="noopener">Russello и соавторы</a>. Файлы обрабатываются локально.</footer></div></main>
+<script src="data.js"></script>
+<script src="classifier.js"></script>
+<script src="demo.js"></script>
+<script src="vision.js"></script>
+<script src="gait.js"></script>
+<script src="background.js"></script>
+<script src="diagnostics.js"></script>
+<script src="video.js"></script>
+</html>

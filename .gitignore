@@ -1,0 +1,11 @@
+.baseline/
+models/
+node_modules/
+__pycache__/
+*.pkl
+*.mp4
+*.webm
+*.mov
+*.avi
+.venv/
+.local/

@@ -1,0 +1,26 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SauQadam · Проверка походки</title>
+<link rel="stylesheet" href="styles.css">
+<main><header><b class="logo">Sau<span>Qadam</span></b><small>Исследовательский прототип · Анализ координат</small><button id="batch">Проверить 54 прохода ↗</button></header>
+<h1>Кого отправить на осмотр?</h1>
+<nav class="tabs"><button data-v="016">Проход 016</button><button data-v="013">Проход 013</button><button data-v="140">Проход 140</button><button data-v="141">Проход 141</button><button id="upload">↑ Свой CSV</button><input id="file" type="file" accept=".csv" hidden></nav>
+<p id="note" role="alert"></p>
+<section><article>
+<div class="line"><strong id="animal"></strong><small id="source"></small></div>
+<canvas width="1360" height="710" id="view" aria-label="Схема реального движения по координатам суставов"></canvas>
+<div class="legend"><span style="--c:#62efc6">Левые ноги</span><span style="--c:#82acff">Правые ноги</span><span style="--c:#fcd677">Голова и спина</span></div>
+<div class="controls"><button id="play">Пауза</button><input type="range" min="0" value="0" id="seek" aria-label="Кадр"><small id="frame"></small><select id="rate" aria-label="Скорость"><option value=".25">¼×</option><option value=".5" selected>½×</option><option value="1">1×</option></select></div></article>
+<aside><div class="tag muted">Random Forest · 260 деревьев</div>
+<h2 id="conclusion" aria-live="polite">Ожидает анализа</h2>
+<div class="line"><span id="score">—</span><span class="muted">Порог 0,42</span></div>
+<div><div class="meter"><span id="dot" hidden></span></div><div class="line muted"><span>0</span><span>Балл модели</span><span>1</span></div></div>
+<p class="muted">Модель оценивает весь проход по 82 признакам. Балл показывает силу сигнала и не равен вероятности болезни.</p>
+<div style="margin-top:auto"><button class="primary" id="go">Запустить анализ</button><button id="reveal" disabled>Сверить с разметкой</button></div>
+<div id="result" hidden></div></aside></section>
+<details id="details"><summary>Проверка на 21 корове вне обучения</summary>
+<p class="muted sub">«Проверить 54 прохода» заново рассчитывает балл каждого прохода в этом браузере. Исходная оценка 1 соответствует отсутствию сигнала, 2–4 — направлению на проверку. Цветом отмечены ошибки.</p>
+<div id="metrics"></div><div class="report" id="report"></div></details>
+<footer>Движение восстановлено из координат T-LEAP. Работа с камерой в этом тесте не проверяется. В схеме четыре примера с 17 точками, для расчёта используются девять. Источник — <a href="https://github.com/hrussel/lstm-lameness-detection" target="_blank" rel="noopener">Russello и соавторы</a>. Файлы обрабатываются локально.</footer></main>
+<script src="data.js"></script>
+<script src="classifier.js"></script>
+<script src="demo.js"></script>
+</html>
