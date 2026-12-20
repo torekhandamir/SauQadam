@@ -1,0 +1,99 @@
+{
+  "selected": "logistic",
+  "validation": {
+    "logistic": {
+      "threshold": 0.51,
+      "TN": 74,
+      "FP": 41,
+      "FN": 53,
+      "TP": 50,
+      "sensitivity": 0.4854368932038835,
+      "specificity": 0.6434782608695652,
+      "accuracy": 0.5688073394495413,
+      "balanced_accuracy": 0.5644575770367244,
+      "f1": 0.5154639175257731
+    },
+    "forest": {
+      "threshold": 0.57,
+      "TN": 87,
+      "FP": 28,
+      "FN": 65,
+      "TP": 38,
+      "sensitivity": 0.36893203883495146,
+      "specificity": 0.7565217391304347,
+      "accuracy": 0.573394495412844,
+      "balanced_accuracy": 0.5627268889826931,
+      "f1": 0.44970414201183434
+    },
+    "majority": {
+      "threshold": 0.5,
+      "TN": 115,
+      "FP": 0,
+      "FN": 103,
+      "TP": 0,
+      "sensitivity": 0.0,
+      "specificity": 1.0,
+      "accuracy": 0.5275229357798165,
+      "balanced_accuracy": 0.5,
+      "f1": 0.0
+    }
+  },
+  "validation_n": 218,
+  "holdout": {
+    "threshold": 0.51,
+    "TN": 21,
+    "FP": 7,
+    "FN": 12,
+    "TP": 14,
+    "sensitivity": 0.5384615384615384,
+    "specificity": 0.75,
+    "accuracy": 0.6481481481481481,
+    "balanced_accuracy": 0.6442307692307692,
+    "f1": 0.5957446808510638
+  },
+  "baseline": {
+    "threshold": 0.5,
+    "TN": 28,
+    "FP": 0,
+    "FN": 26,
+    "TP": 0,
+    "sensitivity": 0.0,
+    "specificity": 1.0,
+    "accuracy": 0.5185185185185185,
+    "balanced_accuracy": 0.5,
+    "f1": 0.0
+  },
+  "dev": {
+    "records": [
+      115,
+      103
+    ],
+    "cows": 77,
+    "cows_per_class": [
+      50,
+      48
+    ]
+  },
+  "test": {
+    "records": [
+      28,
+      26
+    ],
+    "cows": 21,
+    "cows_per_class": [
+      13,
+      12
+    ]
+  },
+  "accepted_test": {
+    "records": [
+      28,
+      26
+    ],
+    "cows": 21,
+    "cows_per_class": [
+      13,
+      12
+    ]
+  }
+}

@@ -50,6 +50,12 @@ async function run(){
      const info={answer:$('vConclusion').textContent,message:$('vStatus').textContent,frames:samples.length,
        detected:samples.filter(s=>s.box).length,usable:samples.filter(s=>old?s.row:s.usable).length,hist,calls,
        sec:chosen?.sec,travel:chosen?.travel,cycles:chosen?.cycles};
+     if(!old){
+       info.legacyCalls=calls;
+       info.calls=Number(!!lastPrediction?.classifier_called);
+       info.prediction=lastPrediction;
+       info.extractor='yolov8n-seg+rtmpose-m-ap10k-256/15hz-v1';
+     }
      return {info,samples,frames:old?null:frameCSV(),segments:old?null:segmentCSV()};
    },old);
    data.info.errors=errors.slice();

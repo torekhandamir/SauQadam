@@ -20,18 +20,21 @@
 <div class="controls"><button id="vPlay">Пуск</button><input id="vSeek" type="range" min="0" max="10" value="0" step="0.01" aria-label="Время"><small id="vTime">0,0 с</small><select id="vRate" aria-label="Скорость"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select><button id="vMode">Только скелет</button></div>
 </div>
 <small id="vTip">Видео остаётся в браузере. Для первого запуска нужны модели.</small></article>
-<aside><div class="tag muted">Проверка прохода</div><h2 id="vConclusion">Нужна запись</h2>
-<div class="risk"><span>Риск нарушения походки</span><strong id="vBadge">Нет данных</strong></div>
+<aside><div class="tag muted">Исследовательское демо</div>
+<div>Экспериментальная оценка. Точность на видео с телефона пока неизвестна.</div>
+<h2 id="vConclusion" aria-live="polite">Нужна запись</h2>
+<div class="risk"><span>Кадры для анализа</span><strong id="vBadge">Нет данных</strong></div>
 <div id="vStatus" role="status">После выбора файла программа найдёт корову, отметит суставы и выберет непрерывный участок ходьбы.</div>
 <progress id="vLoader" hidden max="1" value="0"></progress>
-<div id="vWarnings">Ищем повторяющиеся шаги по движению копыт относительно корпуса. Оценка риска доступна для координат T-LEAP.</div>
+<div id="observations" hidden></div>
+<div id="vWarnings">Для оценки нужны повторяющиеся движения обеих пар копыт.</div>
 <div id="vActions"><button id="stopClip" hidden>Остановить</button><button id="vSegment" hidden>Смотреть фрагмент</button><button id="vSave" hidden>Координаты CSV</button><button id="vFrame" hidden>Сохранить кадр</button><button id="vMovie" hidden>Скачать видео со скелетом</button></div>
 <span class="hint" id="saveMsg" role="status"></span>
 <button id="retry" class="primary" hidden>Запустить повторно</button>
 </aside></section>
 <details id="diagnostics" hidden open><summary>Диагностика</summary>
 <p id="debugSummary">Загрузите видео, чтобы проверить обработку.</p>
-<div class="controls"><button id="frames" disabled>Кадры CSV</button><button id="segments" disabled>Участки CSV</button></div></details>
+<div class="controls"><button id="frames" disabled>Кадры CSV</button><button id="segments" disabled>Участки CSV</button><button id="journal" disabled>Журнал JSON</button></div></details>
 <p id="vHint">Нужно не менее 3 секунд ходьбы в профиль. Подходят оба направления. Сначала загружаются модели, около 68 МБ плюс движок ONNX.</p>
 <details id="vAdvanced"><summary>Загрузка моделей вручную</summary>
 <p>Если автоматическая загрузка не сработала, скачайте оба файла, выберите их ниже и повторите анализ. Движок загружается из папки models или по сети.</p>
@@ -40,7 +43,7 @@
 </details>
 <details><summary>Как читать результат</summary>
 <p>Жёлтые точки обозначают верхний контур спины, бирюзовые и голубые линии — конечности. Если на кадре видна лишь часть точек, он может быть исключён из расчёта. Разметка в плеере показывает ближайший обработанный кадр.</p>
-<p>Модель YOLOv8n-seg ищет корову и её силуэт. RTMPose AP-10K оценивает 17 ориентиров. Контур спины получен по силуэту. Белое кольцо обозначает кратко восстановленное копыто. Ориентиры AP-10K отличаются от T-LEAP, поэтому для видео балл риска не рассчитывается.</p>
+<p>Модель YOLOv8n-seg ищет корову и её силуэт. RTMPose AP-10K оценивает 17 ориентиров. Белое кольцо обозначает кратко восстановленное копыто. Отдельный классификатор для видео сравнивает ритм и размах движений пар копыт. Период — время полного цикла. LF и RF обозначают левую и правую передние ноги, LH и RH — задние.</p>
 <p>Это экспериментальная замена исходного трекера T-LEAP. Результаты на готовых координатах не измеряют качество анализа MP4. При скользящих точках, смене животного, повороте или перекрытии ног не используйте оценку. Сверяйте наблюдения со специалистом.</p>
 </details></div><div id="demoPane" hidden>
 <header><small>Исследовательский прототип · Анализ координат</small><button id="batch">Проверить 54 прохода ↗</button></header>
@@ -68,6 +71,8 @@
 <script src="demo.js"></script>
 <script src="vision.js"></script>
 <script src="gait.js"></script>
+<script src="stride.js"></script>
+<script src="weights.js"></script>
 <script src="background.js"></script>
 <script src="diagnostics.js"></script>
 <script src="video.js"></script>

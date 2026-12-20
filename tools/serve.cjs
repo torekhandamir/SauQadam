@@ -3,7 +3,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const http=require('node:http');
 const entries=new Set(['index.html','demo.html','styles.css','data.js','classifier.js','demo.js',
-  'vision.js','background.js','gait.js','diagnostics.js','video.js','models/ort.min.js',
+  'vision.js','background.js','gait.js','stride.js','weights.js','diagnostics.js','video.js','models/ort.min.js',
   'models/ort-wasm-simd-threaded.wasm','models/ort-wasm-simd-threaded.mjs',
   'models/yolov8n-seg.onnx','models/rtmpose-m_ap10k_256.onnx']);
 const mime={html:'text/html',css:'text/css',js:'text/javascript',mjs:'text/javascript',wasm:'application/wasm'};

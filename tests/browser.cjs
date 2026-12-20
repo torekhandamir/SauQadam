@@ -41,6 +41,26 @@ async function main(){
   await page.check('#debug');
   await page.setInputFiles('#videoInput',{name:'bad.mp4',mimeType:'video/mp4',buffer:Buffer.from('bad')});
   await page.waitForFunction(()=>$('vStatus').textContent.includes('Чтение видео'));
+  // Locally captured, versioned poses are optional. Recheck the rendered verdict
+  // and rejection messages against the real file-picker runs when available.
+  for(const file of fs.readdirSync('.local').filter(p=>/^pose-.*\.json$/.test(p))){
+    const cache=JSON.parse(fs.readFileSync('.local/'+file));
+    if(cache.extractor!=='yolov8n-seg+rtmpose-m-ap10k-256/15hz-v1')continue;
+    const expected=JSON.parse(fs.readFileSync('.local/'+file.replace('pose-','ui-')));
+    if(expected.reason==='model'||expected.model_version!==await page.evaluate(()=>strideWeights.version))continue;
+    const current=await page.evaluate(rows=>{
+      clearResult();
+      samples=rows;
+      summarize();
+      const result={...lastPrediction,headline:$('vConclusion').textContent,detail:$('vWarnings').textContent};
+      clearResult();
+      return result;
+    },cache.samples);
+    for(const key of ['score','features','decision','classifier_called','reason','headline','cycles'])
+      assert.deepEqual(current[key],expected[key],file+' '+key);
+    if(current.reason==='range')assert.match(current.detail,/Допустимые границы модели/);
+    assert.ok(await page.evaluate(()=>!lastPrediction&&$('journal').disabled&&$('observations').hidden));
+  }
   if(process.argv[2]){
     await page.setInputFiles('#videoInput',process.argv[2]);
     await page.waitForFunction(()=>phase==='done'&&!analysis,null,{timeout:240000});
@@ -55,8 +75,10 @@ async function main(){
         await page.click('#vSegment');
         await page.selectOption('#camera','static');
         await page.selectOption('#camera','follow');
-        assert.equal(await page.textContent('#vConclusion'),'Походка видна');
-        assert.equal(await page.textContent('#vBadge'),'Нельзя оценить');
+        const log=await page.evaluate(()=>lastPrediction);
+        assert.equal(log.classifier_called,log.decision!=='abstain');
+        assert.match(await page.textContent('#vConclusion'),/Модель|Нельзя оценить|Ошибка загрузки/);
+        assert.match(await page.textContent('#vBadge'),/из/);
         const download=page.waitForEvent('download');
         await page.click('#segments');
         assert.equal((await download).suggestedFilename(),'SauQadam_segments.csv');

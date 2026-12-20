@@ -1,4 +1,25 @@
 let windows=[],phase='decode';
+let lastPrediction=null;
+const screeningAdvice={
+  model:'Проверьте файл weights.js в папке приложения и перезагрузите страницу.',
+  visibility:'Не хватает совместных наблюдений обеих пар копыт. Снимите проход сбоку без перекрытий.',
+  orientation:'Не удаётся определить масштаб. Нужен прямой проход боком к камере.',
+  time:'Нарушен порядок временных меток видео.',
+  motion:'Размах движения копыт слишком мал для измерения шага.',
+  rhythm:'Не удалось подтвердить повторяемость движения обеих пар ног.',
+  missing:'Набор измерений неполный. Классификация пропущена.',
+  range:'Измерения выходят за диапазон обучения модели.'
+};
+const measurementNames=['Период передней пары, с','Период задней пары, с',
+  'Размах передней пары','Размах задней пары','Повторяемость передних шагов',
+  'Повторяемость задних шагов','Различие периодов','Различие размахов','Согласованность пар'];
+function rangeMessage(key,features){
+  const i=Stride.names.indexOf(key);
+  if(i<0)return '';
+  const [low,high]=globalThis.strideWeights.bounds[i];
+  const value=x=>x.toFixed(3).replace('.',',');
+  return ' '+measurementNames[i]+' — '+value(features[i])+'. Допустимые границы модели — '+value(low)+'…'+value(high)+'.';
+}
 const labels={
   decode:'Чтение видео',models:'Загрузка моделей',detector:'Поиск коровы',pose:'Определение позы',
   segment:'Проверка прохода',done:'Проверка завершена',empty:'Корова потеряна',many:'Несколько животных',
@@ -56,7 +77,8 @@ function segmentCSV(){
     const row={camera:$('camera').value,track:r.track,from_s:r.from,to_s:r.to,duration_s:r.sec,
       usable_fraction:r.fraction,max_gap_s:r.maxGap,travel:r.travel,ground_travel:r.groundTravel,drift_estimate_px:r.drift,
       direction:r.dir,accepted:!r.reasons.length,selected:r===chosen,first:r.reasons[0],reasons:r.reasons.join('|'),
-      pairs:r.pairs.map(pair=>pair.map(i=>Gait.names[i]).join('-')).join('|'),risk:'unvalidated_pose'};
+      pairs:r.pairs.map(pair=>pair.map(i=>Gait.names[i]).join('-')).join('|'),
+      risk:r===chosen?lastPrediction?.decision:'not_selected'};
     r.legs.forEach((leg,i)=>{
       const prefix=Gait.names[i]+'_';
       for(const key of ['amplitude','noise','observed','period','good'])row[prefix+key]=leg[key];
@@ -70,6 +92,7 @@ function downloadCSV(text,name){
 }
 $('frames').onclick=()=>downloadCSV(frameCSV(),'frames');
 $('segments').onclick=()=>downloadCSV(segmentCSV(),'segments');
+$('journal').onclick=()=>saveBlob(new Blob([JSON.stringify(lastPrediction,null,2)],{type:'application/json'}),'SauQadam_prediction.json');
 $('debug').onchange=()=>{show('diagnostics',$('debug').checked);refreshDebug()};
 function counts(records) {
   const hist={};
@@ -77,6 +100,7 @@ function counts(records) {
   return Object.entries(hist).sort((a,b)=>b[1]-a[1]);
 }
 function refreshDebug(){
+  $('journal').disabled=!lastPrediction||analysis;
   $('frames').disabled=!samples.length||analysis;
   $('segments').disabled=!windows.length||analysis;
   const summary=list=>counts(list).map(([k,v])=>(labels[k]||k)+' — '+v).join(', ')||'нет';
@@ -87,22 +111,33 @@ function refreshDebug(){
     'Участков — '+windows.length+'. Причины отказа — '+summary(windows)+'.',
     chosen?'Смещение в высотах корпуса — '+chosen.travel.toFixed(2)+'. Циклы LF / RF / LH / RH — '+chosen.cycles.join(' / ')+'.':'',
     'Движение относительно земли '+(chosen?.ground?'оценено по фону.':'не подтверждено.'),
-    'Random Forest для видео не запускался.'
+    lastPrediction?JSON.stringify(lastPrediction,null,2):''
   ].filter(Boolean).join('\n');
 }
 function summarize(){
   const result=Gait.analyse(samples,$('camera').value);
-  chosen=result.best;windows=result.segments;phase='done';loopSeg=!!chosen;
+  const selected=Stride.select(samples,result.ranked);
+  chosen=selected?.pass||null;windows=result.segments;phase='done';loopSeg=!!chosen;
   const good=samples.filter(s=>s.usable).length;
-  $('vBadge').textContent='Нельзя оценить';
-  $('vConclusion').textContent=chosen?'Походка видна':'Нельзя оценить';
-  $('vConclusion').style.color=chosen?'#087158':'';
-  const description=chosen?'Шаги видны с '+chosen.from.toFixed(2)+' до '+chosen.to.toFixed(2)+' с. ':'';
-  progress(description+'Пригодно кадров — '+good+' из '+samples.length+'.');
+  $('vBadge').textContent=good+' из '+samples.length;
   const longest=windows.reduce((a,b)=>!a||a.sec<b.sec?b:a,null);
   const frequent=counts(samples).find(([key,n])=>advice[key]&&n>samples.length*.18);
   const cause=longest?.sec>=2.92?longest.reasons[0]:frequent?.[0]||longest?.reasons[0];
-  $('vWarnings').textContent=chosen?'Точки копыт и спины отличаются от разметки T-LEAP. Для них модель риска пока не проверена.':
-    advice[cause]||'Снимайте одну корову сбоку, чтобы были видны копыта и голова.';
+  const data=selected?.data||{error:cause||'quality'};
+  lastPrediction=Stride.classify(globalThis.strideWeights,data,chosen);
+  const {decision,reason,features,outside}=lastPrediction;
+  const positive=decision==='positive', scored=decision!=='abstain';
+  $('vConclusion').textContent=positive?'Модель видит признаки хромоты':
+    scored?'Модель не выявила явных признаков хромоты':reason==='model'?'Ошибка загрузки модели':'Нельзя оценить';
+  $('vConclusion').style.color=positive?'#a53d1d':scored?'#087158':'';
+  const fmt=x=>x.toFixed(2).replace('.',',');
+  progress(chosen?'Фрагмент '+fmt(chosen.from)+'–'+fmt(chosen.to)+' с. Циклы LF / RF / LH / RH — '+chosen.cycles.join(' / ')+'.':
+    'Нет непрерывного участка ходьбы. '+(labels[reason]||''));
+  show('observations',scored);
+  $('observations').textContent=scored?'Наблюдения по видео · Период передней пары — '+fmt(features[0])+
+    ' с. Период задней пары — '+fmt(features[1])+' с.':'';
+  $('vWarnings').textContent=positive?'Покажите животное ветеринару. Это предварительная оценка.':
+    scored?'Результат не исключает хромоту.':(screeningAdvice[reason]||advice[reason]||advice.quality)+
+      rangeMessage(outside,features);
   show('vSegment',!!chosen);show('vSave',!!chosen);refreshDebug();
 }

@@ -13,6 +13,7 @@ function active(b){
  for(const k of ['vPlay','vSeek','vRate','vMode'])$(k).disabled=b;
 }
 function clearResult(){
+ lastPrediction=null;show('observations',false);$('observations').textContent='';
  chosen=null;loopSeg=false;samples=[];onlySkeleton=false;$('vMode').textContent='Только скелет';
  $('vBadge').textContent='Нет данных';windows=[];phase='decode';refreshDebug();$('vConclusion').style.color='';
  $('vWarnings').textContent='Проверяйте, что метки остаются на одной корове и следуют за копытами.';
@@ -139,7 +140,8 @@ async function start(file){
   if(activeVideo)vid.play().catch(()=>{});
  }catch(e){
   if(id!==runID)return;
-  active(false);$('vConclusion').textContent='Нельзя оценить';
+  active(false);$('vConclusion').textContent=phase==='models'?'Ошибка загрузки модели':'Нельзя оценить';
+  lastPrediction=Stride.classify(globalThis.strideWeights,{error:phase},null);
   progress((labels[phase]||'Ошибка анализа')+'. '+(e.message||String(e)));
   $('vTip').textContent=phase==='decode'?'Проверьте длительность и формат записи.':'Проверьте модели и повторите анализ.';
   $('vWarnings').textContent=$('vTip').textContent;refreshDebug();

@@ -226,7 +226,7 @@ const Gait = (() => {
       group.push(s);lastGood=s;
     }
     finish();
-    const best=segments.filter(r=>!r.reasons.length).sort((a,b)=>{
+    const ranked=segments.filter(r=>!r.reasons.length).sort((a,b)=>{
       const pairDelta=b.pairs.length-a.pairs.length;
       if(pairDelta)return pairDelta;
       const cyclesA=a.cycles.reduce((sum,n)=>sum+n,0),cyclesB=b.cycles.reduce((sum,n)=>sum+n,0);
@@ -234,8 +234,8 @@ const Gait = (() => {
       const minA=Math.min(...a.cycles),minB=Math.min(...b.cycles);
       if(minB!==minA)return minB-minA;
       return b.sec*b.fraction-a.sec*a.fraction;
-    })[0]||null;
-    return {best,segments};
+    });
+    return {best:ranked[0]||null,ranked,segments};
   }
   return {analyse,orient,feet,names};
 })();
