@@ -9,7 +9,9 @@ const manifest=[
   ['rtmpose-m_ap10k_256.onnx','https://huggingface.co/hr16/UnJIT-DWPose/resolve/main/', '1cfd1c86e0d9e5d5f95178bcd95ee9a4e8386a624cd3c57519f27ff58cac7f28'],
   ['ort.min.js',cdn,'be6e560b64c03c99252eedc0e1989e9e51e44d9f191e7655c9bf011bf9f576c8'],
   ['ort-wasm-simd-threaded.mjs',cdn,'745eb7c0ce6f18a6aa521971b2877babc7ffb27eecb58ab3bc6e5ef4692672e8'],
-  ['ort-wasm-simd-threaded.wasm',cdn,'207d02be4591c156b0a98f024f3d58005b5b04c92274d759fb390338c63559ea']
+  ['ort-wasm-simd-threaded.wasm',cdn,'207d02be4591c156b0a98f024f3d58005b5b04c92274d759fb390338c63559ea'],
+  // 1D-CNN модели Zenodo для сервера (шаг 2, ml/export.py): в git не хранится, выложена в релиз GitHub
+  ['zenodo_cnn30_aug.onnx','https://github.com/torekhandamir/SauQadam/releases/download/model-v1/','79b73bd93620ef5125f8262cdd962f1f224295a497ada7b087f9c622c78813c0']
 ];
 const dir=path.join(__dirname,'..','models');
 fs.mkdirSync(dir,{recursive:true});

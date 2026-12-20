@@ -18,13 +18,23 @@ SauQadam ищет признаки хромоты у коровы по боко�
 
 Когда сервер появится, страница будет отправлять на него ролики до 30 с и 50 МБ и показывать этапы «Ищу корову… Ставлю точки… Считаю походку…». Если сервер недоступен, спит, не ответил за 8 с или обрабатывает ролик дольше 4 минут, страница пишет причину и переходит в браузерный режим. Адрес сервера задаётся в [config.js](config.js) (при сборке: `node tools/build_web.cjs --server https://...`). Для проверки можно открыть страницу с `?server=https://...` или `?server=off`.
 
-## Локально
+## Локально (новая модель) — на любом компьютере с Windows
 
-1. Python 3.12: `py -3.12 -m venv .venv`, затем `.venv\Scripts\python.exe -m pip install torch==2.16.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu` и `.venv\Scripts\python.exe -m pip install -r requirements-train.txt`.
-2. Нужен `models/zenodo_cnn30_aug.onnx` — его создаёт `ml/export.py` (шаг 2), в git веса не хранятся.
-3. Запустите `start_server.bat` и откройте http://127.0.0.1:8765. Первый запуск скачивает веса SuperAnimal (около 290 МБ).
+Нужны [Python 3.12](https://www.python.org/downloads/release/python-31210/) (при установке отметить «Add python.exe to PATH»), [Node.js 22+](https://nodejs.org) и [Git](https://git-scm.com). Около 5 ГБ места.
 
-Страница, открытая с localhost, обращается к локальному серверу 127.0.0.1:8765, и ролик в интернет не уходит. Без страницы: `.venv/Scripts/python.exe -m server.pipeline видео.mp4 --out .local/run`.
+1. Скачайте проект: `git clone https://github.com/torekhandamir/SauQadam.git`. Можно и без Git: на GitHub нажмите **Code → Download ZIP** и распакуйте архив. **Не кладите проект в OneDrive**: синхронизация мешает установке.
+2. Один раз запустите **`setup.bat`** двойным щелчком (10–20 минут). Он создаст `.venv`, поставит PyTorch CPU, DeepLabCut и остальные пакеты, а также скачает модели в `models\`. Файл нейросети `zenodo_cnn30_aug.onnx` берётся из [релиза model-v1](https://github.com/torekhandamir/SauQadam/releases/tag/model-v1) с проверкой sha256.
+3. Запустите **`start_server.bat`**. Откроется чёрное окно сервера (не закрывайте его) и страница http://127.0.0.1:8765. Первый запуск скачивает веса SuperAnimal (около 290 МБ), модели грузятся ~30 с.
+4. Выберите видео. Признак новой модели — «Балл X/10» и цветная шкала. Жёлтая плашка «Сервер анализа недоступен» значит, что сервер ещё не загрузился или окно закрыто.
+
+Для пробы подойдёт любой боковой ролик коровы 5–10 с. Страница, открытая с localhost, работает с локальным сервером, и ролик в интернет не уходит. Без страницы: `.venv/Scripts/python.exe -m server.pipeline видео.mp4 --out .local/run`.
+
+### Где менять дизайн страницы
+
+- [index.html](index.html) — разметка страницы; [styles.css](styles.css) — все стили, включая карточку результата (классы `sq-*`).
+- [server_client.js](server_client.js) — карточка новой модели: шкала 1–10, признаки, скелет (`card`, `scale`, `featureRow`, `drawSkeleton`).
+- [video.js](video.js) — загрузка видео, этапы прогресса, переход в браузерный режим. Логику анализа при смене дизайна лучше не трогать.
+- Проверка после изменений: `node --test tests/*.test.cjs` и `.venv\Scripts\python.exe -m tests.test_server`; страница — `start_server.bat` и один ролик. Чтобы посмотреть дизайн без сервера, хватит `node tools/serve.cjs` (http://127.0.0.1:8080, браузерный режим).
 
 ## Как устроено
 
