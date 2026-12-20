@@ -1,0 +1,346 @@
+[
+ {
+  "id": "field",
+  "source_file": "screen.mp4",
+  "label": null,
+  "duration_s": 16.43,
+  "width": 960,
+  "height": 498,
+  "answered": true,
+  "score": 7,
+  "level": "lame",
+  "level_text": "Вероятно хромает",
+  "verdict": "lame",
+  "confidence": 28,
+  "quality": 96,
+  "probability": 0.596,
+  "threshold": 0.44,
+  "refusal": null,
+  "refusal_title": null,
+  "hint": null,
+  "mirrored": false,
+  "features": [
+   {
+    "key": "knee_angle_hind",
+    "name": "Скакательный сустав",
+    "unit": "°",
+    "note": "Угол в задних суставах: у хромых меньше, ноги сильнее согнуты.",
+    "digits": 0,
+    "value": 144.569,
+    "norm_lo": 143.943,
+    "norm_hi": 153.605,
+    "norm_median": 148.665,
+    "lame_median": 145.495,
+    "status": "norm"
+   },
+   {
+    "key": "arch_mean",
+    "name": "Изгиб спины",
+    "unit": "% длины тела",
+    "note": "Насколько середина спины выше линии холка–хвост: у хромых больше.",
+    "digits": 1,
+    "value": 9.647,
+    "norm_lo": 7.58,
+    "norm_hi": 10.032,
+    "norm_median": 8.719,
+    "lame_median": 9.551,
+    "status": "norm"
+   },
+   {
+    "key": "head_height",
+    "name": "Высота головы",
+    "unit": "% длины тела",
+    "note": "Нос относительно холки (минус — ниже): у хромых голова ниже.",
+    "digits": 0,
+    "value": -24.791,
+    "norm_lo": -27.442,
+    "norm_hi": -17.788,
+    "norm_median": -21.895,
+    "lame_median": -25.017,
+    "status": "norm"
+   }
+  ],
+  "stages": [
+   {
+    "key": "find",
+    "label": "Ищу корову",
+    "seconds": 11.81
+   },
+   {
+    "key": "pose",
+    "label": "Ставлю 39 точек",
+    "seconds": 60.38
+   },
+   {
+    "key": "gait",
+    "label": "Считаю походку",
+    "seconds": 0.08
+   }
+  ],
+  "total_s": 72.3,
+  "model": "ens_lr+cnn30_aug",
+  "pose": "DeepLabCut 3.0.2 SuperAnimal-Quadruped HRNet-W32 на рамке YOLOv8, 39 точек",
+  "video": "assets/field.mp4",
+  "skeleton_video": "assets/field-skeleton.mp4",
+  "poster": "assets/field.jpg",
+  "size_mb": 2.9
+ },
+ {
+  "id": "yard",
+  "source_file": "L (4).mp4",
+  "label": "lame",
+  "duration_s": 5.66,
+  "width": 500,
+  "height": 500,
+  "answered": true,
+  "score": 6,
+  "level": "watch",
+  "level_text": "Посмотреть внимательнее",
+  "verdict": "lame",
+  "confidence": 14,
+  "quality": 82,
+  "probability": 0.52,
+  "threshold": 0.44,
+  "refusal": null,
+  "refusal_title": null,
+  "hint": null,
+  "mirrored": true,
+  "features": [
+   {
+    "key": "knee_angle_hind",
+    "name": "Скакательный сустав",
+    "unit": "°",
+    "note": "Угол в задних суставах: у хромых меньше, ноги сильнее согнуты.",
+    "digits": 0,
+    "value": 147.597,
+    "norm_lo": 143.943,
+    "norm_hi": 153.605,
+    "norm_median": 148.665,
+    "lame_median": 145.495,
+    "status": "norm"
+   },
+   {
+    "key": "arch_mean",
+    "name": "Изгиб спины",
+    "unit": "% длины тела",
+    "note": "Насколько середина спины выше линии холка–хвост: у хромых больше.",
+    "digits": 1,
+    "value": 11.807,
+    "norm_lo": 7.58,
+    "norm_hi": 10.032,
+    "norm_median": 8.719,
+    "lame_median": 9.551,
+    "status": "lame_side"
+   },
+   {
+    "key": "head_height",
+    "name": "Высота головы",
+    "unit": "% длины тела",
+    "note": "Нос относительно холки (минус — ниже): у хромых голова ниже.",
+    "digits": 0,
+    "value": -19.798,
+    "norm_lo": -27.442,
+    "norm_hi": -17.788,
+    "norm_median": -21.895,
+    "lame_median": -25.017,
+    "status": "norm"
+   }
+  ],
+  "stages": [
+   {
+    "key": "find",
+    "label": "Ищу корову",
+    "seconds": 3.66
+   },
+   {
+    "key": "pose",
+    "label": "Ставлю 39 точек",
+    "seconds": 18.31
+   },
+   {
+    "key": "gait",
+    "label": "Считаю походку",
+    "seconds": 0.02
+   }
+  ],
+  "total_s": 22.0,
+  "model": "ens_lr+cnn30_aug",
+  "pose": "DeepLabCut 3.0.2 SuperAnimal-Quadruped HRNet-W32 на рамке YOLOv8, 39 точек",
+  "video": "assets/yard.mp4",
+  "skeleton_video": "assets/yard-skeleton.mp4",
+  "poster": "assets/yard.jpg",
+  "size_mb": 0.92
+ },
+ {
+  "id": "barn",
+  "source_file": "N (2).mp4",
+  "label": "healthy",
+  "duration_s": 4.09,
+  "width": 500,
+  "height": 500,
+  "answered": true,
+  "score": 2,
+  "level": "normal",
+  "level_text": "Норма",
+  "verdict": "healthy",
+  "confidence": 64,
+  "quality": 93,
+  "probability": 0.159,
+  "threshold": 0.44,
+  "refusal": null,
+  "refusal_title": null,
+  "hint": null,
+  "mirrored": false,
+  "features": [
+   {
+    "key": "knee_angle_hind",
+    "name": "Скакательный сустав",
+    "unit": "°",
+    "note": "Угол в задних суставах: у хромых меньше, ноги сильнее согнуты.",
+    "digits": 0,
+    "value": 148.69,
+    "norm_lo": 143.943,
+    "norm_hi": 153.605,
+    "norm_median": 148.665,
+    "lame_median": 145.495,
+    "status": "norm"
+   },
+   {
+    "key": "arch_mean",
+    "name": "Изгиб спины",
+    "unit": "% длины тела",
+    "note": "Насколько середина спины выше линии холка–хвост: у хромых больше.",
+    "digits": 1,
+    "value": 8.605,
+    "norm_lo": 7.58,
+    "norm_hi": 10.032,
+    "norm_median": 8.719,
+    "lame_median": 9.551,
+    "status": "norm"
+   },
+   {
+    "key": "head_height",
+    "name": "Высота головы",
+    "unit": "% длины тела",
+    "note": "Нос относительно холки (минус — ниже): у хромых голова ниже.",
+    "digits": 0,
+    "value": -11.638,
+    "norm_lo": -27.442,
+    "norm_hi": -17.788,
+    "norm_median": -21.895,
+    "lame_median": -25.017,
+    "status": "other_side"
+   }
+  ],
+  "stages": [
+   {
+    "key": "find",
+    "label": "Ищу корову",
+    "seconds": 2.93
+   },
+   {
+    "key": "pose",
+    "label": "Ставлю 39 точек",
+    "seconds": 14.17
+   },
+   {
+    "key": "gait",
+    "label": "Считаю походку",
+    "seconds": 0.02
+   }
+  ],
+  "total_s": 17.12,
+  "model": "ens_lr+cnn30_aug",
+  "pose": "DeepLabCut 3.0.2 SuperAnimal-Quadruped HRNet-W32 на рамке YOLOv8, 39 точек",
+  "video": "assets/barn.mp4",
+  "skeleton_video": "assets/barn-skeleton.mp4",
+  "poster": "assets/barn.jpg",
+  "size_mb": 0.52
+ },
+ {
+  "id": "pen",
+  "source_file": "L (3).mp4",
+  "label": "lame",
+  "duration_s": 4.6,
+  "width": 500,
+  "height": 500,
+  "answered": true,
+  "score": 7,
+  "level": "lame",
+  "level_text": "Вероятно хромает",
+  "verdict": "lame",
+  "confidence": 38,
+  "quality": 90,
+  "probability": 0.654,
+  "threshold": 0.44,
+  "refusal": null,
+  "refusal_title": null,
+  "hint": null,
+  "mirrored": false,
+  "features": [
+   {
+    "key": "knee_angle_hind",
+    "name": "Скакательный сустав",
+    "unit": "°",
+    "note": "Угол в задних суставах: у хромых меньше, ноги сильнее согнуты.",
+    "digits": 0,
+    "value": 140.455,
+    "norm_lo": 143.943,
+    "norm_hi": 153.605,
+    "norm_median": 148.665,
+    "lame_median": 145.495,
+    "status": "edge"
+   },
+   {
+    "key": "arch_mean",
+    "name": "Изгиб спины",
+    "unit": "% длины тела",
+    "note": "Насколько середина спины выше линии холка–хвост: у хромых больше.",
+    "digits": 1,
+    "value": 9.523,
+    "norm_lo": 7.58,
+    "norm_hi": 10.032,
+    "norm_median": 8.719,
+    "lame_median": 9.551,
+    "status": "norm"
+   },
+   {
+    "key": "head_height",
+    "name": "Высота головы",
+    "unit": "% длины тела",
+    "note": "Нос относительно холки (минус — ниже): у хромых голова ниже.",
+    "digits": 0,
+    "value": -24.253,
+    "norm_lo": -27.442,
+    "norm_hi": -17.788,
+    "norm_median": -21.895,
+    "lame_median": -25.017,
+    "status": "norm"
+   }
+  ],
+  "stages": [
+   {
+    "key": "find",
+    "label": "Ищу корову",
+    "seconds": 2.48
+   },
+   {
+    "key": "pose",
+    "label": "Ставлю 39 точек",
+    "seconds": 15.42
+   },
+   {
+    "key": "gait",
+    "label": "Считаю походку",
+    "seconds": 0.03
+   }
+  ],
+  "total_s": 17.94,
+  "model": "ens_lr+cnn30_aug",
+  "pose": "DeepLabCut 3.0.2 SuperAnimal-Quadruped HRNet-W32 на рамке YOLOv8, 39 точек",
+  "video": "assets/pen.mp4",
+  "skeleton_video": "assets/pen-skeleton.mp4",
+  "poster": "assets/pen.jpg",
+  "size_mb": 1.0
+ }
+]

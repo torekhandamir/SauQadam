@@ -22,3 +22,4 @@ experiments/*
 *.npz
 *.mkv
 *.m4v
+.vercel

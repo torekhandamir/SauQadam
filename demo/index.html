@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SauQadam — демо: хромота коровы по видео</title>
+<meta name="description" content="SauQadam оценивает походку коровы по боковому видео: 39 точек на теле, балл хромоты от 1 до 10. Демо-версия с заранее рассчитанными примерами.">
+<meta name="theme-color" content="#1F3D2B">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@500;600;700;800&display=swap&subset=cyrillic" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231F3D2B'/%3E%3Cpath d='M7 22c4-9 14-9 18 0' stroke='%238B5CF6' stroke-width='3.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+
+<header class="nav wrap">
+ <a class="logo" href="#top"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 17c3.5-8 14.5-8 18 0" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round"/><circle cx="12" cy="9.2" r="2" fill="#8B5CF6"/></svg>SauQadam</a>
+ <nav class="pills" aria-label="Разделы">
+  <a href="#demo">Демо</a><a href="#how">Как это работает</a><a href="#metrics">Точность</a>
+ </nav>
+ <a class="btn ghost sm" href="#demo">Попробовать</a>
+</header>
+
+<main id="top">
+ <section class="hero wrap">
+  <p class="eyebrow">Скрининг хромоты у коров · по видео с телефона</p>
+  <h1>Хромоту видно по шагу.<br><span>Мы её измеряем.</span></h1>
+  <p class="lead">SauQadam смотрит боковое видео коровы, ставит 39 точек на тело и ноги и по походке выставляет балл хромоты от&nbsp;1&nbsp;до&nbsp;10. Чтобы ветеринар раньше увидел корову, которой нужна помощь.</p>
+  <div class="cta">
+   <a class="btn primary" href="#demo">Попробовать демо</a>
+   <a class="btn ghost" href="#how">Как это работает</a>
+  </div>
+
+  <div class="showcase" aria-hidden="true">
+   <div class="sc sc-left">
+    <div class="sc-h">Признаки походки</div>
+    <div class="sc-rows" id="scRows"></div>
+   </div>
+   <div class="sc sc-mid">
+    <div class="sc-h light">Балл хромоты</div>
+    <svg class="arc" viewBox="0 0 200 120"><path d="M20 105a80 80 0 0 1 160 0" class="arc-bg"/><path id="scArc" d="M20 105a80 80 0 0 1 160 0" class="arc-fg"/></svg>
+    <div class="sc-score" id="scScore">–</div>
+    <div class="sc-cap" id="scCap"></div>
+   </div>
+   <div class="sc sc-right">
+    <img id="scImg" alt="">
+    <div class="sc-tag">39 точек · SuperAnimal-Quadruped</div>
+   </div>
+  </div>
+ </section>
+
+ <section id="demo" class="demo wrap">
+  <div class="sec-head">
+   <h2>Выберите ролик</h2>
+   <p>Четыре настоящих видео коров. Наша модель уже посчитала их на сервере, а здесь показан тот же путь, что проходит каждый ролик.</p>
+  </div>
+  <div class="demo-grid">
+   <aside class="picker">
+    <div id="clips" class="clips" role="list"></div>
+    <label class="upload">
+     <input type="file" id="upload" accept="video/*">
+     <span class="up-t">Загрузить своё видео</span>
+     <span class="up-s">MP4 или MOV, корова сбоку</span>
+    </label>
+    <p id="uploadMsg" class="upload-msg" role="status" hidden>В демо-версии доступны только примеры. Выберите один из роликов выше.</p>
+   </aside>
+
+   <div class="stage" id="stage">
+    <div class="stage-empty" id="stageEmpty">
+     <p class="big">Ролик ещё не выбран</p>
+     <p>Нажмите на любой пример слева. Анализ займёт около 10 секунд.</p>
+    </div>
+
+    <div class="run" id="run" hidden>
+     <div class="media"><video id="runVideo" muted playsinline loop preload="auto"></video><div class="scan" aria-hidden="true"></div></div>
+     <div class="run-side">
+      <ol class="steps" id="steps"></ol>
+      <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="bar"><i id="barFill"></i></div>
+      <p class="bar-t"><span id="barText">0%</span><span id="barTime"></span></p>
+     </div>
+    </div>
+
+    <div class="result" id="result" hidden>
+     <div class="res-top">
+      <div class="media"><video id="resVideo" muted playsinline loop controls preload="auto"></video></div>
+      <div class="verdict">
+       <p class="v-label">Результат</p>
+       <p class="v-text" id="vText"></p>
+       <div class="gauge">
+        <svg class="arc" viewBox="0 0 200 120"><path d="M20 105a80 80 0 0 1 160 0" class="arc-bg"/><path id="resArc" d="M20 105a80 80 0 0 1 160 0" class="arc-fg"/></svg>
+        <div class="g-num"><b id="resScore"></b><span>/10</span></div>
+       </div>
+       <dl class="facts">
+        <div><dt>Уверенность</dt><dd id="resConf"></dd></div>
+        <div><dt>Качество видео</dt><dd id="resQual"></dd></div>
+       </dl>
+      </div>
+     </div>
+
+     <div class="scale-box">
+      <div class="scale" id="scale"></div>
+      <div class="scale-legend"><span>1–3 норма</span><span>4–6 посмотреть внимательнее</span><span>7–10 вероятно хромает</span></div>
+     </div>
+
+     <div class="features">
+      <h3>Почему такой балл</h3>
+      <p class="f-sub">Три признака, которые сильнее всего влияют на решение модели. Серая полоса — диапазон у здоровых коров (половина здоровых попадает в неё).</p>
+      <div id="feats"></div>
+     </div>
+
+     <div class="res-foot">
+      <p id="resTiming"></p>
+      <button class="btn ghost sm" id="again" type="button">Выбрать другой ролик</button>
+     </div>
+    </div>
+   </div>
+  </div>
+ </section>
+
+ <section id="how" class="how wrap">
+  <div class="sec-head">
+   <h2>Как это работает</h2>
+   <p>Ролик 5–10 секунд, снятый сбоку. Без датчиков на корове и без специальной камеры.</p>
+  </div>
+  <ol class="how-list">
+   <li>
+    <span class="n">01</span>
+    <h3>Находим корову</h3>
+    <p>Нейросеть YOLOv8 ищет корову в кадре и следит за ней, пока та идёт. Если коров несколько, берётся та, что видна целиком и сбоку.</p>
+   </li>
+   <li>
+    <span class="n">02</span>
+    <h3>Ставим 39 точек</h3>
+    <p>Модель DeepLabCut SuperAnimal-Quadruped отмечает нос, холку, спину, хвост и по три сустава на каждой ноге в каждом кадре.</p>
+   </li>
+   <li>
+    <span class="n">03</span>
+    <h3>Считаем походку</h3>
+    <p>Из движения точек получается 49 признаков: углы суставов, изгиб спины, высота головы, длина и ритм шага. Две модели оценивают их вместе и дают балл от 1 до 10.</p>
+   </li>
+  </ol>
+ </section>
+
+ <section id="metrics" class="metrics wrap">
+  <div class="m-main">
+   <p class="m-cap">Сбалансированная точность на независимом тесте</p>
+   <p class="m-num">71,6<span>%</span></p>
+   <p class="m-note">Тест — 364 клипа из 20 видео, которых модель не видела при обучении. Данные делили по видео, а не по кадрам, чтобы одна корова не попала и в обучение, и в проверку. Открытый набор Zenodo, 1844 клипа из 98 видео.</p>
+  </div>
+  <dl class="m-side">
+   <div><dt>79,2%</dt><dd>хромых коров модель находит (чувствительность)</dd></div>
+   <div><dt>63,9%</dt><dd>здоровых верно называет здоровыми (специфичность)</dd></div>
+   <div><dt>86%</dt><dd>роликов получают ответ, остальные модель просит переснять</dd></div>
+  </dl>
+  <p class="m-warn">Это скрининг, а не диагноз. Модель пропускает примерно каждую пятую хромую корову и иногда принимает медленный шаг за хромоту. Сомнительные случаи нужно показывать ветеринару.</p>
+ </section>
+</main>
+
+<footer class="foot wrap">
+ <p class="demo-mark">Демо: результаты рассчитаны заранее нашей моделью. Загрузка своих видео здесь отключена.</p>
+ <p class="src">Видео примеров: открытый набор Cattle Lameness Detection (ролики YouTube, 50 клипов). Обучение: Zenodo 10.5281/zenodo.24751533, CC BY 4.0. Модель поз: DeepLabCut SuperAnimal-Quadruped, некоммерческая лицензия.</p>
+ <p class="src">SauQadam, 2026</p>
+</footer>
+
+<script src="assets/results.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
