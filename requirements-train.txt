@@ -1,0 +1,4 @@
+# Обучение и проверка моделей SauQadam (Python 3.12, .venv)
+# Версии совпадают с воспроизведением screening/train.py
+numpy==2.5.5
+scikit-learn==1.10.0
