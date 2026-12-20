@@ -74,6 +74,8 @@
 
 **Тест заморожен:** `data/splits/zenodo_test.csv` (364 клипа), sha256 `3f60684d30e9e0e3cf54f5c38832b7487288977753d0059029cdec242bd63a5b`. До финальной проверки тест не открывать и не использовать: всё подбирать на `cv_fold`.
 
+Кросс-валидация на train (шаг 2): `zenodo_cv5.csv` — 5 блоков StratifiedGroupKFold по `video_group` (31 группа), скрипт `tools/split_cv5.py`, сид выбран по составу (без моделей). Доля lame по блокам 0,35–0,64: группы крупные, ровнее не делится.
+
 Файлы: `zenodo_clips.csv` — все 1844 клипа (`dataset, clip_id, label, included_in_analysis, source_video, video_candidates, video_method, video_group, split, cv_fold`); `zenodo_videos.csv` — видео → группа → часть; `zenodo_test.csv` — тест.
 
 ## 3. CattleLameness (fahimsohan)
