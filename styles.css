@@ -67,3 +67,4 @@ article,aside,section,.controls{min-width:0}
 .sq-dot{width:14px;height:14px;top:-2px!important;margin-left:-7px;border-radius:50%;background:#102828;border:2px solid #fff;box-shadow:0 0 0 1px #102828}.sq-dot.bad{background:#c92a2a}.sq-dot.edge{background:#d39b00}.sq-dot.ok{background:#1f9d55}
 .sq-note{color:#6b7b78}
 #shootTips{margin:10px 0}#shootTips ul{margin:8px 0 0;padding-left:20px}#shootTips li{margin:2px 0}
+.notice{background:#fff4dc;border:1px solid #f0c36a;color:#5b3d00;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:8px}.notice[hidden]{display:none}

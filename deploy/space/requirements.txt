@@ -1,0 +1,14 @@
+# Зависимости сервера SauQadam в Space. Версии как в .venv (requirements-train.txt).
+# torch и torchvision ставятся отдельно с CPU-индекса PyTorch (см. Dockerfile).
+numpy==2.5.5
+scipy==1.18.1
+pandas==2.3.3
+scikit-learn==1.10.0
+joblib==1.6.0
+matplotlib==3.11.2
+onnxruntime==1.32.0
+opencv-python-headless==5.1.0.95
+deeplabcut==3.0.2
+fastapi==0.168.3
+uvicorn==0.58.0
+python-multipart==0.0.37

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -41,7 +42,7 @@ NORMS = ROOT / "server" / "norms.json"
 CROP = 640
 CROP_MARGIN = 1.1
 COW = 19
-MAX_SECONDS = 60
+MAX_SECONDS = float(os.environ.get("SAUQADAM_MAX_SECONDS", "60"))   # в Space 30
 ANALYSIS_FPS = 15.0     # частота поз; к 30 к/с модели приводит ml.data.resample
 YOLO_EVERY = 3          # YOLO на каждом 3-м кадре сетки (5 раз в секунду)
 
@@ -66,7 +67,7 @@ def read_video(path: str | Path, fps_out: float = ANALYSIS_FPS) -> tuple[list[np
         ts.append(t)
         i += 1
         if i > MAX_SECONDS * 300 or t > MAX_SECONDS + 1:
-            raise ValueError(f"видео длиннее {MAX_SECONDS} с")
+            raise ValueError(f"видео длиннее {MAX_SECONDS:g} с")
     cap.release()
     n = len(ts)
     if n < 10:
@@ -378,7 +379,7 @@ class Pipeline:
         frames, times, vinfo = read_video(path, self.fps)
         T = len(frames)
         tm["read_s"] = time.perf_counter() - t0
-        progress("Поиск коровы (YOLOv8)", 0.05)
+        progress("Ищу корову…", 0.05)
         t1 = time.perf_counter()
         boxes = []
         for i, f in enumerate(frames):
@@ -395,7 +396,7 @@ class Pipeline:
             return S.summarize({**base, "refusal": "no_cow", "probability": None, "timings": tm, "quality": 0}, self.norms)
         tr = track_boxes(track, T, self.every, fps=self.fps)
         sl, sq = crop_boxes(tr, self.fps)
-        progress("Точки SuperAnimal-Quadruped (DeepLabCut)", 0.2)
+        progress("Ставлю точки…", 0.2)
         t1 = time.perf_counter()
         rgb, cboxes = [], []
         for t, (cx, cy, side) in zip(range(sl.start, sl.stop), sq):
@@ -405,6 +406,7 @@ class Pipeline:
         t1 = time.perf_counter()
         raw = self.sa(rgb, cboxes)
         tm["pose_s"] = time.perf_counter() - t1
+        progress("Считаю походку…", 0.9)
         t1 = time.perf_counter()
         a = to_pose(raw)
         a30 = resample(a, self.fps, FPS).astype(np.float32)

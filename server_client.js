@@ -1,29 +1,64 @@
-// SauQadam: клиент локального сервера (server/app.py, порт 8765) — модель Zenodo на 39 точках
-// SuperAnimal-Quadruped. Шкала хромоты 1–10, карточка с признаками и скелет поверх видео.
-// Если сервер не запущен, video.js работает по-старому (RTMPose в браузере).
+// SauQadam: клиент сервера анализа (server/app.py) — модель Zenodo на 39 точках SuperAnimal-Quadruped.
+// Сервер: локальный 127.0.0.1:8765 или Hugging Face Space (config.js). Шкала хромоты 1–10,
+// карточка с признаками и скелет поверх видео. Если сервер недоступен, долго отвечает или ролик
+// не проходит по лимитам, video.js переходит на браузерный режим (RTMPose).
 (function(root){
- const base=location.port==='8765'?'':'http://127.0.0.1:8765';
+ const C=Object.assign({localServer:'http://127.0.0.1:8765',remoteServer:'',healthTimeoutMs:8000,jobTimeoutMs:240000,maxMb:50,maxSeconds:30},root.SAUQADAM_CONFIG||{});
+ const isLocalPage=()=>location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+ function base(){
+  const q=new URLSearchParams(location.search).get('server');
+  if(q)return q==='off'?null:q.replace(/\/$/,'');
+  if(location.port==='8765'||location.port==='7860')return '';      // страницу отдаёт сам сервер
+  if(isLocalPage())return C.localServer;
+  return C.remoteServer?C.remoteServer.replace(/\/$/,''):null
+ }
+ const remote=()=>{const b=base();return b!==''&&b!=null&&!/^https?:\/\/(127\.0\.0\.1|localhost)/.test(b)};
  const sleep=(ms,signal)=>new Promise((ok,fail)=>{const t=setTimeout(ok,ms);signal?.addEventListener('abort',()=>{clearTimeout(t);fail(Error('cancelled'))},{once:true})});
+ const fail=(code,message)=>Object.assign(Error(message),{code});
+ // {ok:true,...health} или {ok:false,reason:'понятная причина'}
  async function available(){
-  if(!location.protocol.startsWith('http'))return null;
+  const b=base();
+  if(b==null)return {ok:false,reason:'сервер не настроен'};
+  if(!location.protocol.startsWith('http')&&b==='')return {ok:false,reason:'страница открыта как файл'};
+  const ms=remote()?C.healthTimeoutMs:1500;
   try{
-   const r=await fetch(base+'/api/health',{signal:AbortSignal.timeout(1500),cache:'no-store'});
-   if(!r.ok)return null;const j=await r.json();return j.ok?j:null
-  }catch(e){return null}
+   const r=await fetch(b+'/api/health',{signal:AbortSignal.timeout(ms),cache:'no-store'});
+   if(!r.ok)return {ok:false,reason:r.status===503||r.status===502?'сервер просыпается или перезапускается':'сервер ответил ошибкой '+r.status};
+   const j=await r.json();
+   if(j.ok)return {...j,ok:true,remote:remote()};
+   return {ok:false,reason:j.loading?'сервер ещё загружает модели':'сервер работает без моделей ('+(j.error||'ошибка')+')'}
+  }catch(e){
+   return {ok:false,reason:e.name==='TimeoutError'?'сервер не ответил за '+(ms/1000).toLocaleString('ru')+' с':'нет связи с сервером'}
+  }
+ }
+ // проверка лимитов до отправки: длинный или тяжёлый ролик сервер всё равно не примет
+ function fits(file,duration,info){
+  const mb=info?.max_mb??C.maxMb,sec=info?.max_seconds??C.maxSeconds;
+  if(file.size>mb*1024*1024)return 'файл '+(file.size/1048576).toFixed(0)+' МБ, сервер принимает до '+mb+' МБ';
+  if(duration>sec+.5)return 'ролик '+duration.toFixed(0)+' с, сервер принимает до '+sec+' с';
+  return null
  }
  async function analyse(file,{signal,progress}){
+  const b=base(),deadline=Date.now()+C.jobTimeoutMs;
+  const timer=AbortSignal.timeout(C.jobTimeoutMs),both=signal?AbortSignal.any([signal,timer]):timer;
   const fd=new FormData();fd.append('file',file,file.name);
-  progress?.('Отправка видео на локальный сервер…',0);
-  let r=await fetch(base+'/api/jobs',{method:'POST',body:fd,signal});
-  if(!r.ok)throw Error('Сервер не принял видео: '+((await r.json().catch(()=>({}))).detail||r.status));
+  progress?.('Загружаю видео на сервер…',0);
+  let r;
+  try{r=await fetch(b+'/api/jobs',{method:'POST',body:fd,signal:both})}
+  catch(e){if(signal?.aborted)throw e;throw fail('network',timer.aborted?'сервер слишком долго принимал видео':'не удалось отправить видео')}
+  if(!r.ok)throw fail('rejected','сервер не принял видео: '+((await r.json().catch(()=>({}))).detail||r.status));
   const {id}=await r.json();
+  let misses=0;
   for(;;){
-   await sleep(700,signal);
-   r=await fetch(base+'/api/jobs/'+id,{signal,cache:'no-store'});
-   if(!r.ok)throw Error('Сервер потерял задачу ('+r.status+')');
+   await sleep(1000,signal);
+   if(Date.now()>deadline)throw fail('timeout','сервер отвечает дольше '+Math.round(C.jobTimeoutMs/60000)+' мин');
+   try{r=await fetch(b+'/api/jobs/'+id,{signal,cache:'no-store'})}
+   catch(e){if(signal?.aborted)throw e;if(++misses>=5)throw fail('network','связь с сервером потеряна');continue}
+   if(!r.ok)throw fail('lost','сервер потерял задачу ('+r.status+')');
+   misses=0;
    const j=await r.json();
    if(j.state==='done')return j.result;
-   if(j.state==='error')throw Error(j.error||'ошибка сервера');
+   if(j.state==='error')throw fail('error',j.error||'ошибка сервера');
    progress?.(j.stage+' · '+Math.round(j.elapsed_s)+' с',j.progress)
   }
  }
@@ -125,5 +160,5 @@
   P.forEach(p=>{if(!ok(p))return;ctx.beginPath();ctx.arc(...xy(p),r*.8,0,7);
    ctx.fillStyle=p[2]>.6?'#ffffff':'#ffffff90';ctx.fill();ctx.lineWidth=r*.3;ctx.strokeStyle='#102524';ctx.stroke()})
  }
- root.SauServer={available,analyse,describe,card,drawSkeleton,scale};
+ root.SauServer={available,analyse,fits,remote,describe,card,drawSkeleton,scale};
 })(globalThis);

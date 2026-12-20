@@ -85,6 +85,37 @@ def test_api_health_and_static():
     assert c.post("/api/jobs", files={"file": ("a.mp4", b"0")}).status_code == 503
     assert c.get("/").status_code == 200 and c.get("/server_client.js").status_code == 200
     assert c.get("/.git/config").status_code == 404 and c.get("/data/README.md").status_code == 404
+    assert c.get("/config.js").status_code == 200
+    assert h["max_mb"] == A.MAX_MB and h["max_seconds"] == A.P.MAX_SECONDS
+
+
+def test_api_limits_queue_and_cors():
+    """Лимит размера, очередь «сервер занят», CORS для Vercel по шаблону из переменной окружения."""
+    import re
+
+    from fastapi.testclient import TestClient
+    from server import app as A
+    A.state.update(pipe=object(), error=None)
+    c = TestClient(A.app)
+    old = A.MAX_BYTES, dict(A.jobs)
+    try:
+        A.MAX_BYTES = 10
+        r = c.post("/api/jobs", files={"file": ("a.mp4", b"0" * 11)})
+        assert r.status_code == 413
+        A.jobs.update({f"q{i}": {"state": "queued"} for i in range(A.MAX_QUEUE + 1)})
+        r = c.post("/api/jobs", files={"file": ("a.mp4", b"0")})
+        assert r.status_code == 503 and "занят" in r.json()["detail"]
+    finally:
+        A.MAX_BYTES = old[0]
+        A.jobs.clear()
+        A.jobs.update(old[1])
+        A.state.update(pipe=None, error="тест")
+    # шаблон, который ставит Dockerfile для Space
+    docker = (ROOT / "deploy/space/Dockerfile").read_text(encoding="utf-8")
+    rx = re.search(r"SAUQADAM_CORS_REGEX='([^']+)'", docker).group(1)
+    assert re.fullmatch(rx, "https://sauqadam.vercel.app")
+    assert re.fullmatch(rx, "https://sauqadam-git-improve-model-team.vercel.app")
+    assert not re.fullmatch(rx, "https://evil.example.com") and not re.fullmatch(rx, "https://sauqadam.vercel.app.evil.com")
 
 
 if __name__ == "__main__":
