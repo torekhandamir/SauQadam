@@ -13,7 +13,7 @@ function active(b){
  for(const k of ['vPlay','vSeek','vRate','vMode'])$(k).disabled=b;
 }
 function clearResult(){
- lastPrediction=null;serverResult=null;show('observations',false);$('observations').textContent='';
+ lastPrediction=null;serverResult=null;show('scoreCard',false);$('scoreCard').textContent='';$('vBadge').parentElement.hidden=false;show('observations',false);$('observations').textContent='';
  chosen=null;loopSeg=false;samples=[];onlySkeleton=false;$('vMode').textContent='Только скелет';
  $('vBadge').textContent='Нет данных';windows=[];phase='decode';refreshDebug();$('vConclusion').style.color='';
  $('vWarnings').textContent='Проверяйте, что метки остаются на одной корове и следуют за копытами.';
@@ -48,6 +48,7 @@ function draw(s){
    order.forEach((q,i)=>{if(i)line(order[i-1],q,'#ffce58');dot(q,'#ffce58')})
   }
  }
+ if(serverResult?.skeleton)SauServer.drawSkeleton(vc,serverResult.skeleton,vid.currentTime,W,H);
  const fs=bound(Math.round(W/42),13,27);
  vc.font='bold '+fs+'px Arial';const title='SauQadam   /   '+vid.currentTime.toFixed(1)+' с'+(s?.error?'   ·   вне оценки':'');
  vc.fillStyle='#102827df';vc.fillRect(8,8,vc.measureText(title).width+20,fs+18);vc.fillStyle='#fff';vc.fillText(title,18,fs+14);
@@ -120,6 +121,7 @@ async function start(file){
      const d=SauServer.describe(r);serverResult=r;
      $('vConclusion').textContent=d.conclusion;$('vConclusion').style.color=d.color||'';
      $('vBadge').textContent=d.badge;progress(d.status);$('vWarnings').textContent=d.warnings;
+     $('scoreCard').replaceChildren(SauServer.card(r));show('scoreCard',true);$('vBadge').parentElement.hidden=true;show('vFrame',true);renderNow();
      $('vTip').textContent='Результат локального сервера. Без сервера страница использует браузерный режим (RTMPose).';
      phase='done';active(false);refreshDebug();if(activeVideo)vid.play().catch(()=>{});
      return

@@ -1,5 +1,6 @@
 // SauQadam: клиент локального сервера (server/app.py, порт 8765) — модель Zenodo на 39 точках
-// SuperAnimal-Quadruped. Если сервер не запущен, video.js работает по-старому (RTMPose в браузере).
+// SuperAnimal-Quadruped. Шкала хромоты 1–10, карточка с признаками и скелет поверх видео.
+// Если сервер не запущен, video.js работает по-старому (RTMPose в браузере).
 (function(root){
  const base=location.port==='8765'?'':'http://127.0.0.1:8765';
  const sleep=(ms,signal)=>new Promise((ok,fail)=>{const t=setTimeout(ok,ms);signal?.addEventListener('abort',()=>{clearTimeout(t);fail(Error('cancelled'))},{once:true})});
@@ -17,30 +18,112 @@
   if(!r.ok)throw Error('Сервер не принял видео: '+((await r.json().catch(()=>({}))).detail||r.status));
   const {id}=await r.json();
   for(;;){
-   await sleep(1000,signal);
+   await sleep(700,signal);
    r=await fetch(base+'/api/jobs/'+id,{signal,cache:'no-store'});
    if(!r.ok)throw Error('Сервер потерял задачу ('+r.status+')');
    const j=await r.json();
    if(j.state==='done')return j.result;
    if(j.state==='error')throw Error(j.error||'ошибка сервера');
-   progress?.(j.stage+' · '+Math.round(j.progress*100)+'% · '+Math.round(j.elapsed_s)+' с',j.progress)
+   progress?.(j.stage+' · '+Math.round(j.elapsed_s)+' с',j.progress)
   }
  }
- const num=(v,d=2)=>v==null||!Number.isFinite(v)?'—':v.toFixed(d).replace('.',',');
- function describe(r){
-  const out={};
-  if(r.answered){
-   out.conclusion=r.verdict==='lame'?'Есть признаки хромоты':'Признаков хромоты не найдено';
-   out.color=r.verdict==='lame'?'#ffb36b':'#6debc4'
-  }else out.conclusion='Нельзя оценить';
-  out.badge=r.probability==null?'Нет оценки':'Вероятность '+num(r.probability)+' (порог '+num(r.threshold)+')';
-  out.status='Модель Zenodo (лог. регрессия + 1D-CNN) на 39 точках SuperAnimal-Quadruped. '+
-   'Регрессия '+num(r.p_logistic)+', CNN '+num(r.p_cnn)+' по '+r.n_windows+' окнам. '+
-   'Боковой индекс '+num(r.lateral_view_index)+', длина тела '+num(r.body_length_px,0)+' px, период шага '+num(r.features?.stride_period_s)+' с. '+
-   'Корова найдена в '+Math.round((r.pose_found||0)*100)+'% кадров. Обработка '+num(r.timings?.total_s,0)+' с.';
-  out.warnings=r.reason?r.reason[0].toUpperCase()+r.reason.slice(1)+'.':
-   'Это оценка исследовательской модели (на тесте Zenodo BA 0,72), а не диагноз. Сомнительные случаи покажите ветеринару.';
-  return out
+ const num=(v,d=0)=>v==null||!Number.isFinite(v)?'—':v.toFixed(d).replace('.',',').replace('-','−');
+ // зелёный -> жёлтый -> красный по 10 ячейкам
+ const COLORS=['#1f9d55','#3fae4f','#6dbd45','#9ccb3d','#cbd336','#f2c230','#f29d2c','#ec7429','#e14d2a','#c92a2a'];
+ const STATUS={norm:['в норме','ok'],edge:['на границе нормы','edge'],lame_side:['как у хромых','bad'],other_side:['вне нормы, но не в сторону хромоты','edge']};
+ const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+
+ function scale(score){
+  const wrap=el('div','sq-scale'+(score?'':' grey'));
+  const cells=el('div','sq-cells');
+  for(let i=1;i<=10;i++){
+   const c=el('div','sq-cell'+(score&&i<=score?' on':'')+(i===score?' cur':''));
+   if(score&&i<=score)c.style.background=COLORS[i-1];
+   c.title='Балл '+i;
+   if(i===score)c.append(el('span','sq-arrow','▼'));
+   c.append(el('span','sq-num',String(i)));
+   cells.append(c)
+  }
+  const ends=el('div','sq-ends');ends.append(el('span',null,'Здорова'),el('span',null,'Вероятно хромает'));
+  wrap.append(cells,ends);return wrap
  }
- root.SauServer={available,analyse,describe};
+ function featureRow(f){
+  const row=el('div','sq-feat');
+  const [stText,stCls]=STATUS[f.status]||['',''];
+  const head=el('div','sq-feat-head');
+  head.append(el('b',null,f.name),el('span','sq-chip '+stCls,stText));
+  const d=f.digits||0,u=f.unit==='°'?'°':' '+f.unit;
+  const val=el('div','sq-feat-val','У этой коровы '+num(f.value,d)+u+' · норма '+num(f.norm_lo,d)+'…'+num(f.norm_hi,d)+u+
+   ' · у хромых обычно '+num(f.lame_median,d)+u);
+  // мини-шкала: полоса нормы, медиана хромых (риска) и значение коровы (точка)
+  const iqr=f.norm_hi-f.norm_lo,lo=f.norm_lo-2*iqr,hi=f.norm_hi+2*iqr,pos=v=>Math.min(100,Math.max(0,(v-lo)/(hi-lo)*100));
+  const bar=el('div','sq-bar');
+  const band=el('i','sq-band');band.style.left=pos(f.norm_lo)+'%';band.style.width=(pos(f.norm_hi)-pos(f.norm_lo))+'%';
+  const lame=el('i','sq-lame');lame.style.left=pos(f.lame_median)+'%';lame.title='медиана хромых';
+  const dot=el('i','sq-dot '+stCls);dot.style.left=pos(f.value)+'%';
+  bar.append(band,lame,dot);
+  row.append(head,bar,val,el('small',null,f.note));
+  return row
+ }
+ // карточка результата: шкала, вердикт, уверенность, качество, 3 признака или отказ с подсказкой
+ function card(r){
+  const box=el('div','sq-card');
+  const ok=r.answered&&r.score;
+  const title=el('div','sq-title');
+  title.append(el('strong',null,ok?'Балл '+r.score+'/10':'Недостаточно данных'),
+   el('span','sq-level '+(ok?r.level:'none'),ok?r.level_text:(r.refusal_title||'Нет оценки')));
+  box.append(title,scale(ok?r.score:null));
+  const meta=el('div','sq-meta');
+  if(ok)meta.append(el('span',null,'Уверенность '+r.confidence+'/100'));
+  meta.append(el('span',null,'Качество видео '+(r.quality??0)+'/100'));
+  if(r.timings)meta.append(el('span',null,'Обработка '+num(r.timings.total_s)+' с'));
+  box.append(meta);
+  if(!ok){
+   box.append(el('p','sq-hint','Что переснять: '+(r.hint||'снимите корову сбоку, 5–10 с ходьбы.')));
+   if(r.probability!=null)box.append(el('small',null,'Предварительная оценка модели '+num(r.probability,2)+' не показывается: ненадёжна на таком видео.'))
+  }
+  if(ok&&r.card?.length){
+   box.append(el('div','sq-sub','Главные признаки модели и норма здоровых коров (Zenodo)'));
+   r.card.forEach(f=>box.append(featureRow(f)))
+  }
+  if(r.mirrored)box.append(el('small',null,'Корова идёт справа налево: точки отражены, как при обучении.'));
+  box.append(el('small','sq-note','Исследовательская модель (тест Zenodo: сбалансированная точность 0,72). Это не диагноз: сомнительные случаи покажите ветеринару.'));
+  return box
+ }
+ function describe(r){
+  const ok=r.answered&&r.score;
+  return {conclusion:ok?r.level_text:(r.refusal_title||'Нельзя оценить'),
+   color:ok?{normal:'#1f9d55',watch:'#c98a00',lame:'#c92a2a'}[r.level]:'#6b7b78',
+   badge:'Качество '+(r.quality??0)+'/100',
+   status:ok?'Балл '+r.score+'/10, вероятность '+num(r.probability,2)+' (порог 0,44). Регрессия '+num(r.p_logistic,2)+', CNN '+num(r.p_cnn,2)+'.':
+     'Оценка не выдана. Что переснять — в карточке выше.',
+   warnings:'Скелет из 39 точек нарисован поверх видео. Проверьте, что точки остаются на корове.'}
+ }
+ // скелет SuperAnimal-Quadruped (39 точек) по именам
+ const CHAINS=[
+  [['nose','upper_jaw'],'#fce197'],[['nose','neck_end','neck_base'],'#fce197'],[['throat_base','throat_end'],'#fce197'],
+  [['neck_base','back_base','back_middle','back_end','tail_base','tail_end'],'#ffce58'],
+  [['neck_base','front_left_thai','front_left_knee','front_left_paw'],'#49ffb7'],
+  [['neck_base','front_right_thai','front_right_knee','front_right_paw'],'#8db1ff'],
+  [['tail_base','back_left_thai','back_left_knee','back_left_paw'],'#49ffb7'],
+  [['tail_base','back_right_thai','back_right_knee','back_right_paw'],'#8db1ff']];
+ function drawSkeleton(ctx,sk,t,W,H){
+  if(!sk?.frames?.length)return;
+  let best=null;for(const f of sk.frames)if(!best||Math.abs(f[0]-t)<Math.abs(best[0]-t))best=f;
+  if(!best||Math.abs(best[0]-t)>.2)return;
+  const idx=Object.fromEntries(sk.keypoints.map((k,i)=>[k,i])),P=best[1],sx=W/sk.width,sy=H/sk.height,r=Math.max(2.5,Math.min(7,W/220));
+  const ok=p=>p&&p[2]>=.3&&p[0]>=0;
+  const xy=p=>[p[0]*sx,p[1]*sy];
+  ctx.lineCap='round';
+  for(const [names,c] of CHAINS){
+   for(let j=0;j+1<names.length;j++){
+    const a=P[idx[names[j]]],b=P[idx[names[j+1]]];if(!ok(a)||!ok(b))continue;
+    ctx.beginPath();ctx.moveTo(...xy(a));ctx.lineTo(...xy(b));
+    ctx.lineWidth=r*1.3;ctx.strokeStyle='#081813a0';ctx.stroke();ctx.lineWidth=r*.8;ctx.strokeStyle=c;ctx.stroke()
+   }
+  }
+  P.forEach(p=>{if(!ok(p))return;ctx.beginPath();ctx.arc(...xy(p),r*.8,0,7);
+   ctx.fillStyle=p[2]>.6?'#ffffff':'#ffffff90';ctx.fill();ctx.lineWidth=r*.3;ctx.strokeStyle='#102524';ctx.stroke()})
+ }
+ root.SauServer={available,analyse,describe,card,drawSkeleton,scale};
 })(globalThis);

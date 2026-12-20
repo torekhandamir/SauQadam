@@ -33,32 +33,46 @@ def test_to_pose_marks_missing_like_zenodo():
     assert np.isnan(a[0, 1:, :2]).all() and (a[0, 1:, 2] == 0).all()
 
 
-def test_track_keeps_same_cow_and_skips_frames():
-    big = np.array([[0, 0, 400, 250, 0.9]])
-    other = np.array([[600, 0, 900, 200, 0.95]])
-    boxes = [np.vstack([big, other]), None, np.vstack([other, big + [5, 0, 5, 0, 0]]), np.zeros((0, 5))]
-    tr = P.track_cow(boxes, max_gap=5)
-    assert tr[0, 0] == 0 and tr[2, 0] == 5            # та же корова, а не более уверенная соседняя
-    assert np.isnan(tr[1, 0]) and np.isnan(tr[3, 0])
-    sl, sq = P.crop_boxes(np.array([[np.nan] * 4, [0, 0, 400, 200], [10, 0, 410, 200], [20, 0, 420, 200], [np.nan] * 4]), 30)
+def test_tracks_choose_full_side_cow():
+    side = np.array([[0, 100, 400, 330, 0.8]])                 # сбоку: шире, чем выше
+    front = np.array([[600, 50, 760, 330, 0.95]])              # спереди: узкая и высокая
+    boxes = [np.vstack([side + [10 * t, 0, 10 * t, 0, 0], front]) if t % 3 == 0 else None for t in range(30)]
+    boxes[27] = front                                          # боковая корова пропала в конце
+    tracks = P.build_tracks(boxes, max_gap=15)
+    assert len(tracks) == 2
+    tr, info = P.choose_track(tracks, n_yolo=10)
+    assert tr is tracks[0] and info[0]["aspect"] > 1.5 > info[1]["aspect"]
+    tb = P.track_boxes(tr, 30, 3)
+    assert np.allclose(tb[4, :4], [40, 100, 440, 330]) and np.isnan(tb[27, 0])   # интерполяция между запусками YOLO
+    assert len(P.nms(np.vstack([side, side + [5, 0, 5, 0, -0.1]]))) == 1
+
+
+def test_crop_and_box_mapping():
+    sl, sq = P.crop_boxes(np.array([[np.nan] * 4, [0, 0, 400, 200], [10, 0, 410, 200], [20, 0, 420, 200], [np.nan] * 4]), 15)
     assert (sl.start, sl.stop) == (1, 4) and len(sq) == 3
     assert np.allclose(sq[:, 2], 400 * P.CROP_MARGIN)  # сторона квадрата по длинной стороне рамки
     img = P.crop_frame(np.full((300, 500, 3), 200, np.uint8), 250, 150, 440)
     assert img.shape == (640, 640, 3) and img[320, 320, 0] == 200 and img[0, 320, 0] == 0  # пропорции, чёрные поля
+    xywh = P.box_to_crop(np.array([30, 50, 470, 250]), 250, 150, 440)
+    assert np.allclose(xywh, [0, 174.545, 640, 290.909], atol=1e-2)
 
 
-def test_detector_keyframes_interpolated():
-    class FakeDet:
-        def inference(self, images):
-            n = len(images)
-            return [{"bboxes": np.array([[10.0 * i, 0, 100, 50]]), "bbox_scores": np.array([0.9])} if i != 2 else
-                    {"bboxes": np.zeros((0, 4)), "bbox_scores": np.zeros(0)} for i in range(n)]
-    sa = P.SuperAnimal.__new__(P.SuperAnimal)
-    sa.det = FakeDet()
-    ctx = sa.boxes([None] * 25, every=10)             # ключевые кадры 0, 10, 20, 24; на 20 коровы нет
-    assert np.allclose(ctx[5]["bboxes"][0], [5, 0, 100, 50])
-    assert len(ctx[16]["bboxes"]) == 0 and len(ctx[14]["bboxes"]) == 1
-    assert np.allclose(ctx[24]["bboxes"][0], [30, 0, 100, 50])
+def test_score_scale_levels():
+    from server import score as S
+    assert S.to_score(0.0) == 1 and S.to_score(1.0) == 10
+    assert S.to_score(0.4399) == 5 and S.to_score(0.44) == 6        # порог шага 2 на границе 5/6
+    assert [S.level(s) for s in (3, 4, 6, 7)] == ["normal", "watch", "watch", "lame"]
+    assert S.confidence(0.44) == 0 and S.confidence(1.0) == 100 and S.confidence(0.0) == 100
+    norms = json.loads(P.NORMS.read_text(encoding="utf-8"))
+    r = S.summarize({"probability": 0.8, "quality": 80, "features": {"knee_angle_hind": 135.0, "arch_mean": 0.09,
+                                                                     "head_height": -0.2}}, norms)
+    assert r["score"] == 9 and r["level"] == "lame" and r["verdict"] == "lame"
+    st = {c["key"]: c["status"] for c in r["card"]}
+    assert st == {"knee_angle_hind": "lame_side", "arch_mean": "norm", "head_height": "norm"}
+    low = S.summarize({"probability": 0.8, "quality": 20}, norms)
+    assert low["answered"] is False and low["refusal"] == "low_quality" and low["score"] is None and low["hint"]
+    side = S.summarize({"probability": 0.8, "quality": 90, "refusal": "not_side"}, norms)
+    assert side["refusal_title"] == "Ракурс не боковой" and "сбоку" in side["hint"]
 
 
 def test_api_health_and_static():

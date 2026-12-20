@@ -24,6 +24,7 @@
 <div>Экспериментальная оценка. Точность на видео с телефона пока неизвестна.</div>
 <h2 id="vConclusion" aria-live="polite">Нужна запись</h2>
 <div class="risk"><span>Кадры для анализа</span><strong id="vBadge">Нет данных</strong></div>
+<div id="scoreCard" hidden></div>
 <div id="vStatus" role="status">После выбора файла программа найдёт корову, отметит суставы и выберет непрерывный участок ходьбы.</div>
 <progress id="vLoader" hidden max="1" value="0"></progress>
 <div id="observations" hidden></div>
@@ -35,6 +36,12 @@
 <details id="diagnostics" hidden open><summary>Диагностика</summary>
 <p id="debugSummary">Загрузите видео, чтобы проверить обработку.</p>
 <div class="controls"><button id="frames" disabled>Кадры CSV</button><button id="segments" disabled>Участки CSV</button><button id="journal" disabled>Журнал JSON</button></div></details>
+<details id="shootTips" open><summary>Как снять корову для оценки</summary><ul>
+<li><b>Сбоку</b>, 3–6 м от прохода: корова идёт поперёк кадра.</li>
+<li>Телефон <b>неподвижно</b> (на опоре или в руках без поворотов).</li>
+<li><b>Одна корова</b> проходит кадр целиком, от носа до копыт.</li>
+<li><b>Днём</b>, без контрового солнца; 5–10 с ходьбы.</li>
+<li>Отправляйте <b>оригинальный файл</b>, без пересылки через мессенджер.</li></ul></details>
 <p id="vHint">Нужно не менее 3 секунд ходьбы в профиль. Подходят оба направления. Сначала загружаются модели, около 68 МБ плюс движок ONNX.</p>
 <details id="vAdvanced"><summary>Загрузка моделей вручную</summary>
 <p>Если автоматическая загрузка не сработала, скачайте оба файла, выберите их ниже и повторите анализ. Движок загружается из папки models или по сети.</p>
