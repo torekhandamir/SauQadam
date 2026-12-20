@@ -1,4 +1,4 @@
-"""MalAI • single passage, T-LEAP coordinates -> review flag. Requires NumPy."""
+"""SauQadam • single passage, T-LEAP coordinates -> review flag. Requires NumPy."""
 from pathlib import Path
 import argparse, csv, json, sys, contextlib
 import numpy as np

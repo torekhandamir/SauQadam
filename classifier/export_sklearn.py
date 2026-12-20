@@ -15,8 +15,8 @@ if __name__=='__main__':
     y=np.array([int(r['hard_vote'])>=2 for r in rows],int)
     mask=np.array([r['Video'] in dev for r in rows])
     clf=RandomForestClassifier(n_estimators=260,min_samples_leaf=3,max_features='sqrt',random_state=728,n_jobs=1).fit(mat[mask],y[mask])
-    clf.malai_features_=m['features']
-    clf.malai_threshold_=m['threshold']
+    clf.sauqadam_features_=m['features']
+    clf.sauqadam_threshold_=m['threshold']
     payload=pickle.dumps(clf)
     copied=pickle.loads(payload)
     delta=np.max(np.abs(copied.predict_proba(mat)[:,1]-np.array([score(m,f,None) for f in fs])))

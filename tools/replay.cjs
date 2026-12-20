@@ -15,7 +15,7 @@ async function run(){
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
  await page.route('**/*',route=>{
    const u=new URL(route.request().url());
-   if(u.origin===origin && /^\/(?:\.baseline\/team\/MalAI_Video\.html|index\.html|[a-z]+\.(?:js|css)|models\/[\w.-]+)$/.test(u.pathname))
+   if(u.origin===origin && /^\/(?:\.baseline\/team\/baseline\.html|index\.html|[a-z]+\.(?:js|css)|models\/[\w.-]+)$/.test(u.pathname))
      return route.fulfill({path:u.pathname.slice(1)});
    if(old&&['cdn.jsdelivr.net','huggingface.co'].includes(u.hostname)){
      const name=path.posix.basename(u.pathname);
@@ -25,7 +25,7 @@ async function run(){
    }
    return route.abort();
  });
- await page.goto(origin+(old?'/.baseline/team/MalAI_Video.html':'/index.html'));
+ await page.goto(origin+(old?'/.baseline/team/baseline.html':'/index.html'));
  await page.evaluate(old=>{
    const original=infer;window.calls=0;
    infer=(...args)=>{calls++;return original(...args)};

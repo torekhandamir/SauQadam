@@ -1,6 +1,6 @@
 # SauQadam — оценка походки коровы по координатам
 
-Выполняйте команды этой страницы из каталога `classifier`. Для совместимости сохранено имя модуля `malai.py`. Округление координат согласовано с исходным браузерным демо, включая половины сотой пикселя.
+Выполняйте команды этой страницы из каталога `classifier`. Модуль называется `sauqadam.py`. Округление координат согласовано с исходным браузерным демо, включая половины сотой пикселя.
 
 Исследовательский прототип для команды Pizza Pitch. Один файл соответствует одному проходу. Модель воспроизводит разделение экспертных оценок исходного набора на 1 и 2–4. Положительный результат означает повод просмотреть запись. Отрицательный не исключает хромоту. По этому результату нельзя определять болезнь или принимать решение о лечении.
 
@@ -12,9 +12,9 @@
 python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install numpy
-python3 malai.py example.csv
-python3 malai.py example_low.csv
-python3 malai.py example_missed.csv
+python3 sauqadam.py example.csv
+python3 sauqadam.py example_low.csv
+python3 sauqadam.py example_missed.csv
 ```
 
 | Пример из теста | Исходная оценка | Балл модели | Отправить на просмотр |
@@ -28,7 +28,7 @@ python3 malai.py example_missed.csv
 ## Интеграция
 
 ```python
-from malai import predict
+from sauqadam import predict
 result = predict("example.csv")
 print(result["flag_for_review"], result["score"])
 ```
@@ -67,7 +67,7 @@ curl -H "Content-Type: text/csv" --data-binary @example.csv http://127.0.0.1:809
 
 ## Файлы модели и повтор эксперимента
 
-- model.json содержит обученные деревья. malai.py использует их без установки scikit-learn.
+- model.json содержит обученные деревья. sauqadam.py использует их без установки scikit-learn.
 - Для запуска используется JSON. Исходный model.pkl не загружался и в репозиторий не включён.
 - metrics.json содержит полные метрики. holdout.csv показывает каждый ответ, split.csv фиксирует разделение.
 - train.py сравнивает пять моделей и сохраняет новый вариант отдельно. export_sklearn.py заново обучает выбранный лес на тех же 218 записях и сверяет все 272 прогноза с JSON перед экспортом в PKL.

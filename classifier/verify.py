@@ -1,5 +1,5 @@
 """Replay every test case and fail fast if scores, decisions or cow groups have changed."""
-from malai import HERE, predict
+from sauqadam import HERE, predict
 import argparse, csv
 from collections import Counter
 
