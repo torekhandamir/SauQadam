@@ -9,7 +9,9 @@ __pycache__/
 *.avi
 .venv/
 .local/
-data/
+data/*
+!data/README.md
+!data/splits/
 experiments/*
 !experiments/log.csv
 *.onnx
