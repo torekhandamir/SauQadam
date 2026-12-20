@@ -2,7 +2,17 @@
 
 SauQadam показывает скелет коровы и оценивает походку на боковом видео. После выбора фрагмента отдельная логистическая регрессия получает девять признаков движения копыт. При нехватке данных приложение объясняет отказ. **Экспериментальная оценка. Точность на видео с телефона пока неизвестна.** Вкладка с готовыми координатами T-LEAP использует прежний Random Forest независимо от видео.
 
-## Запуск в Windows и VS Code
+## Основной режим: локальный сервер (модель Zenodo)
+
+Запустите `start_server.bat` и откройте [SauQadam на этом компьютере](http://127.0.0.1:8765). Сервер `server/` (FastAPI, только 127.0.0.1) принимает видео, ставит 39 точек DeepLabCut SuperAnimal-Quadruped, считает признаки и окна шага 2 и возвращает вероятность хромоты от ансамбля логистической регрессии и 1D-CNN (`zenodo_weights.js` + `models/zenodo_cnn30_aug.onnx`, порог 0,44). Если сервер не запущен, страница сама переходит на браузерный режим RTMPose, описанный ниже.
+
+- Нужны `.venv` с пакетами из `requirements-train.txt` и `models/zenodo_cnn30_aug.onnx` из шага 2. Первый запуск скачивает веса SuperAnimal (около 290 МБ).
+- На CPU 10-секундный ролик обрабатывается примерно 5 минут. Почти всё время занимают сети DeepLabCut, подробности в [reports/zenodo_step3.md](reports/zenodo_step3.md).
+- Модель не отвечает, если корова снята не сбоку (боковой индекс < 0,8) или ходьбы меньше 64 кадров (2,1 с).
+- **Веса SuperAnimal разрешены только для академического некоммерческого использования**, см. [data/README.md](data/README.md#5-deeplabcut-superanimal-quadruped-позы-для-сервера-шаг-3).
+- Без страницы: `.venv/Scripts/python.exe -m server.pipeline видео.mp4 --out .local/run` (JSON и позы `.npz` на каждое видео).
+
+## Браузерный режим (запасной): запуск в Windows и VS Code
 
 В папке проекта запустите `start.bat` или выполните команды PowerShell с установленным Node.js 22 или новее и системным curl.
 
@@ -36,6 +46,7 @@ node tools/serve.cjs
 ```powershell
 py -m pip install numpy
 node --test tests/*.test.cjs
+.venv/Scripts/python.exe -m tests.test_server
 py classifier/test_api.py
 py tests/parity.py
 npm install --no-save --package-lock=false playwright@1.62.1

@@ -4,10 +4,16 @@ numpy==2.5.5
 scikit-learn==1.10.0
 # Шаг 2 (ml/): модели Zenodo
 scipy==1.18.1
-pandas==3.1.2
+pandas==2.3.3          # deeplabcut 3.0.2 требует pandas<3 (шаг 2 перепроверен на 2.3.3)
 matplotlib==3.11.2
 joblib==1.6.0
 onnx==1.24.0
 onnxruntime==1.32.0
-# PyTorch CPU: pip install torch==2.16.0 --index-url https://download.pytorch.org/whl/cpu
+# PyTorch CPU: pip install torch==2.16.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
 torch==2.16.0
+torchvision==0.29.2
+# Шаг 3 (server/): позы SuperAnimal-Quadruped и локальный сервер
+deeplabcut==3.0.2
+fastapi==0.168.3
+uvicorn==0.58.0
+python-multipart==0.0.37

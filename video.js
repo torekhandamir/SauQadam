@@ -1,5 +1,5 @@
 const vid=$('clip'),stage=$('stage'),vc=stage.getContext('2d');
-let runID=0,aborter,analysis=false,videoSrc=null,samples=[],chosen=null,layout,onlySkeleton=false,loopSeg=false,activeVideo=true;
+let runID=0,aborter,analysis=false,videoSrc=null,currentFile=null,serverResult=null,samples=[],chosen=null,layout,onlySkeleton=false,loopSeg=false,activeVideo=true;
 const show=(id,val)=>$(id).hidden=!val;
 function tab(v){
  activeVideo=v;show('videoPane',v);show('demoPane',!v);
@@ -13,7 +13,7 @@ function active(b){
  for(const k of ['vPlay','vSeek','vRate','vMode'])$(k).disabled=b;
 }
 function clearResult(){
- lastPrediction=null;show('observations',false);$('observations').textContent='';
+ lastPrediction=null;serverResult=null;show('observations',false);$('observations').textContent='';
  chosen=null;loopSeg=false;samples=[];onlySkeleton=false;$('vMode').textContent='Только скелет';
  $('vBadge').textContent='Нет данных';windows=[];phase='decode';refreshDebug();$('vConclusion').style.color='';
  $('vWarnings').textContent='Проверяйте, что метки остаются на одной корове и следуют за копытами.';
@@ -95,7 +95,7 @@ async function start(file){
  clearResult();active(true);$('vConclusion').textContent='Подготовка';
  try{
   if(file){
-   layout=null;show('stage',false);show('videoToolbar',false);show('dropper',true);
+   currentFile=file;layout=null;show('stage',false);show('videoToolbar',false);show('dropper',true);
    if(videoSrc)URL.revokeObjectURL(videoSrc);videoSrc=URL.createObjectURL(file);
    $('fileTitle').textContent=file.name;show('replaceClip',true);
    const ready=waitFor('loadeddata',ctl.signal);
@@ -109,6 +109,26 @@ async function start(file){
   stage.width=Math.round(vid.videoWidth*ratio);stage.height=Math.round(vid.videoHeight*ratio);
   show('dropper',false);show('stage',true);show('videoToolbar',true);
   $('vSeek').max=vid.duration;vid.playbackRate=+$('vRate').value;draw(null);
+  if(currentFile&&window.SauServer){
+   // Основной режим: локальный сервер SauQadam (SuperAnimal-Quadruped + модель Zenodo).
+   const srv=await SauServer.available();check();
+   if(srv){
+    phase='server';$('vConclusion').textContent='Анализ на локальном сервере';
+    $('vTip').textContent='Ролик обрабатывается на этом компьютере (127.0.0.1:8765) и в интернет не уходит.';
+    try{
+     const r=await SauServer.analyse(currentFile,{signal:ctl.signal,progress:(s,f)=>{if(runID===id){progress(s);$('vLoader').value=f}}});check();
+     const d=SauServer.describe(r);serverResult=r;
+     $('vConclusion').textContent=d.conclusion;$('vConclusion').style.color=d.color||'';
+     $('vBadge').textContent=d.badge;progress(d.status);$('vWarnings').textContent=d.warnings;
+     $('vTip').textContent='Результат локального сервера. Без сервера страница использует браузерный режим (RTMPose).';
+     phase='done';active(false);refreshDebug();if(activeVideo)vid.play().catch(()=>{});
+     return
+    }catch(e){
+     if(id!==runID)return;
+     progress('Сервер не смог обработать ролик ('+(e.message||e)+'). Запускаю браузерный режим.')
+    }
+   }
+  }
   $('vTip').textContent='Идёт подготовка. Ролик не отправляется на сервер.';
   phase='models';await loadModels(s=>{if(runID===id)progress(s)},ctl.signal);check();
   let source=mkCtx(640,480),poseCtx=mkCtx(256,256),len=Math.ceil(vid.duration*15-.001);

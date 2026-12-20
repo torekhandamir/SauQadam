@@ -24,7 +24,17 @@ FPS = 30.0
 WIN, STRIDE = 64, 32
 DATASETS = ("standard_cropping", "black_background")
 
-KP39 = pd.read_csv(ZEN / "keypoints.csv").keypoint.tolist()
+# Порядок 39 точек SuperAnimal-Quadruped (= data/zenodo/keypoints.csv). Задан в коде, чтобы
+# сервер (server/) работал без данных Zenodo; при наличии файла порядок сверяется.
+KP39 = ['nose', 'upper_jaw', 'lower_jaw', 'mouth_end_right', 'mouth_end_left', 'right_eye', 'right_earbase',
+        'right_earend', 'right_antler_base', 'right_antler_end', 'left_eye', 'left_earbase', 'left_earend',
+        'left_antler_base', 'left_antler_end', 'neck_base', 'neck_end', 'throat_base', 'throat_end', 'back_base',
+        'back_end', 'back_middle', 'tail_base', 'tail_end', 'front_left_thai', 'front_left_knee', 'front_left_paw',
+        'front_right_thai', 'front_right_knee', 'front_right_paw', 'back_left_paw', 'back_left_thai',
+        'back_right_thai', 'back_left_knee', 'back_right_knee', 'back_right_paw', 'belly_bottom',
+        'body_middle_right', 'body_middle_left']
+if (ZEN / "keypoints.csv").exists():
+    assert pd.read_csv(ZEN / "keypoints.csv").keypoint.tolist() == KP39, "порядок точек Zenodo изменился"
 IDX = {k: i for i, k in enumerate(KP39)}
 SWAP39 = np.array([IDX[k.replace("left", "TMP").replace("right", "left").replace("TMP", "right")] for k in KP39])
 # 18 точек статьи и порядок каналов .npz

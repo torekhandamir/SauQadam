@@ -91,3 +91,19 @@
 ## 4. T-LEAP (Russello et al.)
 
 Код оценки позы коров T-LEAP: https://github.com/hrussel/t-leap → `.baseline/source/`. Запрошенного коммита `c9e2f6d558912589220d91de985a79851d6e2c97` нет ни в оригинальном репозитории, ни в форках (juliusroeder, pax-tmb). Клон оставлен на последнем коммите `31ea26a` (2023-06-26).
+
+## 5. DeepLabCut SuperAnimal-Quadruped (позы для сервера, шаг 3)
+
+| | |
+|---|---|
+| Что | Модель поз, которой размечен Zenodo: HRNet-W32 (поза, 39 точек) + Faster R-CNN ResNet-50 FPN v2 (детектор). Используется в `server/pipeline.py`, чтобы точки на новых видео совпадали с обучением |
+| Установка | `pip install deeplabcut==3.0.2` в `.venv` (PyTorch CPU 2.16.0, torchvision 0.29.2). Версия 3.0.2 та же, что у авторов Zenodo |
+| Веса | Скачиваются при первом запуске с Hugging Face [`mwmathis/DeepLabCutModelZoo-SuperAnimal-Quadruped`](https://huggingface.co/mwmathis/DeepLabCutModelZoo-SuperAnimal-Quadruped) в `.venv/Lib/site-packages/deeplabcut/modelzoo/checkpoints/`: `superanimal_quadruped_hrnet_w32.pt` (118 МБ) и `superanimal_quadruped_fasterrcnn_resnet50_fpn_v2.pt` (173 МБ). В git не попадают |
+| Лицензия кода | DeepLabCut — **LGPL-3.0-or-later** |
+| Лицензия весов | **Modified MIT, только академическое некоммерческое использование** («a fully-paid, non-exclusive, and non-transferable license for academic, non-commercial purposes only»). Нельзя использовать во вред животным. При распространении сохранять уведомление об авторском праве (© 2023 Mackenzie Mathis, Shaokai Ye и соавторы). Для коммерческого использования нужна отдельная лицензия: проф. M. W. Mathis или TTO EPFL (tto@epfl.ch) |
+| Ссылка | Ye S. et al. *SuperAnimal pretrained pose estimation models for behavioral analysis.* Nature Communications 15, 5165 (2024); [arXiv:2203.07436](https://arxiv.org/abs/2203.07436) |
+| Проверено | Карточка модели на Hugging Face прочитана 2026-12-20; порядок 39 точек в конфигурации DLC совпадает с `keypoints.csv` Zenodo |
+
+**Следствие для SauQadam:** пока используются эти веса, серверный режим годится только для исследований и некоммерческих пилотов. Для коммерческого продукта нужна лицензия на веса или своя модель поз.
+
+Детектор кадра — YOLOv8n-seg (`models/yolov8n-seg.onnx`, тот же файл, что в браузерном режиме; Ultralytics YOLOv8 распространяется под AGPL-3.0).
