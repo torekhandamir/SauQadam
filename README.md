@@ -6,10 +6,17 @@ SauQadam ищет признаки хромоты у коровы по боко�
 
 ## Онлайн
 
-- Страница: **https://sauqadam.vercel.app** (Vercel, статический фронтенд).
-- Сервер анализа: **https://ИМЯ-sauqadam.hf.space** (Hugging Face Spaces, Docker, CPU basic), проверка: `/api/health`.
+**https://sauqadam.vercel.app** — страница на Vercel. Сейчас она работает **только в браузерном режиме**: запасная модель (RTMPose + классификатор копыт, 56% на валидации), ролик из браузера не уходит. Новая модель (71,6%) работает с сервером, а онлайн-сервера пока нет: Hugging Face требует для Docker-Space подписку PRO, следующий шаг — Google Cloud Run. Страница пишет об этом в плашке над результатом.
 
-Ролик до 30 с и 50 МБ отправляется на сервер и удаляется сразу после обработки. Пока идёт анализ, страница показывает этапы: «Ищу корову… Ставлю точки… Считаю походку…». Если сервер недоступен, спит (бесплатный Space засыпает после 48 часов без запросов, просыпается 1–2 минуты), не ответил за 8 с или обрабатывает ролик дольше 4 минут, страница пишет причину и переходит на браузерный режим (RTMPose, медленнее и менее точный). Адрес сервера задаётся в [config.js](config.js); для проверки можно открыть страницу с `?server=https://...` или `?server=off`.
+Проверка 2026-12-20 (`tools/e2e_check.cjs`, Edge, с загрузкой моделей ~80 МБ с нуля):
+
+| Ролик | Ответ браузерного режима | Время |
+|---|---|---|
+| N (2), здоровая | «Модель видит признаки хромоты» — **ошибка** | 87 с |
+| L (3), хромая | «Нельзя оценить»: нет непрерывного участка ходьбы | 113 с |
+| для сравнения: те же ролики, новая модель на локальном сервере | балл 2 «Норма» / балл 7 «Вероятно хромает» | 21 с / 31 с |
+
+Когда сервер появится, страница будет отправлять на него ролики до 30 с и 50 МБ и показывать этапы «Ищу корову… Ставлю точки… Считаю походку…». Если сервер недоступен, спит, не ответил за 8 с или обрабатывает ролик дольше 4 минут, страница пишет причину и переходит в браузерный режим. Адрес сервера задаётся в [config.js](config.js) (при сборке: `node tools/build_web.cjs --server https://...`). Для проверки можно открыть страницу с `?server=https://...` или `?server=off`.
 
 ## Локально
 
@@ -45,21 +52,16 @@ SauQadam ищет признаки хромоты у коровы по боко�
 
 ## Деплой
 
-**Сервер (Hugging Face Spaces).** [deploy/space/Dockerfile](deploy/space/Dockerfile): Python 3.12, torch CPU 2.16, DeepLabCut 3.0.2, onnxruntime; веса YOLOv8n-seg (с проверкой sha256) и SuperAnimal скачиваются при сборке; uvicorn на порту 7860; лимиты 30 с / 50 МБ; CORS для `https://sauqadam*.vercel.app` (свой домен — переменная Space `SAUQADAM_CORS_ORIGINS`).
+**Страница (Vercel)** — выложена:
 
 ```powershell
-.venv\Scripts\hf.exe auth login                    # токен с правом write
-.venv\Scripts\python.exe tools/deploy_space.py      # создаёт ИМЯ/sauqadam и загружает сервер
+node tools/build_web.cjs --server off            # или --server https://адрес-сервера; сборка в .local/sauqadam
+cd .local/sauqadam; vercel deploy --prod --yes
 ```
 
-**Страница (Vercel).**
+**Сервер (Docker)** — готов, но не выложен. [deploy/space/Dockerfile](deploy/space/Dockerfile): Python 3.12, torch CPU 2.16, DeepLabCut 3.0.2, onnxruntime; веса YOLOv8n-seg (с проверкой sha256) и SuperAnimal скачиваются при сборке; uvicorn на 7860; лимиты 30 с / 50 МБ; CORS для `https://sauqadam*.vercel.app` (другие адреса — переменная `SAUQADAM_CORS_ORIGINS`). `tools/deploy_space.py` выкладывает его в Hugging Face Space, но бесплатный CPU для Docker-Space теперь требует PRO. Тот же образ подойдёт для Google Cloud Run.
 
-```powershell
-node tools/build_web.cjs --server https://ИМЯ-sauqadam.hf.space   # сборка в .local/sauqadam
-vercel deploy .local/sauqadam --prod --yes
-```
-
-**Проверка всего пути:** `node tools/e2e_check.cjs https://sauqadam.vercel.app "ролик1.mp4" "ролик2.mp4"` — печатает ответ, режим (сервер или браузер), этапы и время.
+**Проверка всего пути:** `node tools/e2e_check.cjs https://sauqadam.vercel.app "ролик1.mp4" "ролик2.mp4"` — ответ, режим (сервер или браузер), этапы и время.
 
 ## Браузерный режим (запасной): запуск в Windows и VS Code
 

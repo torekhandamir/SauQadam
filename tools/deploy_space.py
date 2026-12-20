@@ -3,7 +3,7 @@
 Нужен вход: .venv/Scripts/hf.exe auth login (токен с правом write).
 Запуск:   .venv/Scripts/python.exe tools/deploy_space.py [--space ИМЯ/sauqadam] [--cors https://мой-домен]
 
-Собирает папку .local/space (Dockerfile и карточка из deploy/space, server/, ml/, zenodo_weights.js,
+Собирает временную папку (Dockerfile и карточка из deploy/space, server/, ml/, zenodo_weights.js,
 models/zenodo_cnn30_aug.onnx), создаёт Space, если его нет, и загружает папку одним коммитом.
 Сборка образа идёт на стороне Hugging Face (10–20 минут), ход виден на вкладке Logs у Space.
 """
@@ -11,16 +11,16 @@ from __future__ import annotations
 
 import argparse
 import shutil
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-STAGE = ROOT / ".local" / "space"
 FILES = ["zenodo_weights.js", "models/zenodo_cnn30_aug.onnx"]
 
 
 def stage() -> Path:
-    if STAGE.exists():
-        shutil.rmtree(STAGE)
+    # временная папка вне проекта: папки внутри OneDrive бывают заблокированы синхронизацией
+    STAGE = Path(tempfile.mkdtemp(prefix="sauqadam_space_"))
     (STAGE / "models").mkdir(parents=True)
     for f in (ROOT / "deploy" / "space").iterdir():
         shutil.copy2(f, STAGE / f.name)

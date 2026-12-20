@@ -18,7 +18,7 @@
  // {ok:true,...health} или {ok:false,reason:'понятная причина'}
  async function available(){
   const b=base();
-  if(b==null)return {ok:false,reason:'сервер не настроен'};
+  if(b==null)return {ok:false,none:true,reason:'сервер не настроен'};
   if(!location.protocol.startsWith('http')&&b==='')return {ok:false,reason:'страница открыта как файл'};
   const ms=remote()?C.healthTimeoutMs:1500;
   try{
