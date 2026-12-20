@@ -9,19 +9,19 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "classifier"))
-import malai
+import sauqadam
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--data", type=Path, help="Additional original T-LEAP data directory")
 args = parser.parse_args()
-model = json.loads((malai.HERE / "model.json").read_text())
+model = json.loads((sauqadam.HERE / "model.json").read_text())
 embedded = (ROOT / "data.js").read_text()
 assert model == json.loads(embedded.split("const model=")[1].split(";")[0])
 assert model["threshold"] == 0.42 and len(model["features"]) == 82
 examples = json.loads(embedded.split("const cases=")[1].split(";")[0])
-with (malai.HERE / "holdout.csv").open() as stream:
+with (sauqadam.HERE / "holdout.csv").open() as stream:
     reference = {r["Video"]: r for r in csv.DictReader(stream)}
-with (malai.HERE / "split.csv").open() as stream:
+with (sauqadam.HERE / "split.csv").open() as stream:
     split = list(csv.DictReader(stream))
 groups = {group: {r["ID"] for r in split if r["subset"] == group} for group in ("dev", "test")}
 assert not groups["dev"] & groups["test"]
@@ -32,13 +32,13 @@ for case in examples:
     assert reference[name]["ID"] == case["id"] and case["id"] in groups["test"]
     dest = io.StringIO()
     writer = csv.writer(dest)
-    writer.writerow(["frame", *malai.COLS])
+    writer.writerow(["frame", *sauqadam.COLS])
     writer.writerows([i, *row] for i,row in enumerate(case["rows"]))
     inputs[name] = dest.getvalue()
     if args.data:
         inputs["raw-"+name] = (args.data/"videos_keypoints"/(name+".csv")).read_text()
 assert len(examples) == len(reference) == 54
-for path in malai.HERE.glob("example*.csv"):
+for path in sauqadam.HERE.glob("example*.csv"):
     inputs[path.name] = path.read_text(encoding="utf-8-sig")
 
 js = embedded + (ROOT / "classifier.js").read_text(encoding="utf8") + """
@@ -56,8 +56,8 @@ js = js.replace("JSON.parse(require('node:fs').readFileSync(0,'utf8'))","inputs"
 results = json.loads(subprocess.check_output(["node","-e",node],input=json.dumps({"code":js,"data":inputs}).encode()))
 worst_feature = worst_score = 0
 for name, txt in inputs.items():
-    features, sequence = malai.extract(malai.read(io.StringIO(txt)))
-    score = malai.score(model, features, sequence)
+    features, sequence = sauqadam.extract(sauqadam.read(io.StringIO(txt)))
+    score = sauqadam.score(model, features, sequence)
     other = results[name]
     diff = max(abs(features[k]-other["features"][k]) for k in model["features"])
     worst_feature = max(worst_feature, diff)

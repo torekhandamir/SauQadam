@@ -1,5 +1,5 @@
 const vid=$('clip'),stage=$('stage'),vc=stage.getContext('2d');
-let runID=0,aborter,analysis=false,videoSrc=null,samples=[],chosen=null,layout,onlySkeleton=false,loopSeg=false,activeVideo=true;
+let runID=0,aborter,analysis=false,videoSrc=null,currentFile=null,serverResult=null,samples=[],chosen=null,layout,onlySkeleton=false,loopSeg=false,activeVideo=true;
 const show=(id,val)=>$(id).hidden=!val;
 function tab(v){
  activeVideo=v;show('videoPane',v);show('demoPane',!v);
@@ -13,7 +13,7 @@ function active(b){
  for(const k of ['vPlay','vSeek','vRate','vMode'])$(k).disabled=b;
 }
 function clearResult(){
- lastPrediction=null;show('observations',false);$('observations').textContent='';
+ notice('');lastPrediction=null;serverResult=null;show('scoreCard',false);$('scoreCard').textContent='';$('vBadge').parentElement.hidden=false;show('observations',false);$('observations').textContent='';
  chosen=null;loopSeg=false;samples=[];onlySkeleton=false;$('vMode').textContent='Только скелет';
  $('vBadge').textContent='Нет данных';windows=[];phase='decode';refreshDebug();$('vConclusion').style.color='';
  $('vWarnings').textContent='Проверяйте, что метки остаются на одной корове и следуют за копытами.';
@@ -22,6 +22,7 @@ function clearResult(){
  $('vLoader').value=0;
 }
 function progress(s){$('vStatus').textContent=s}
+function notice(s){$('vNotice').textContent=s||'';show('vNotice',!!s)}
 function draw(s){
  if(!layout||vid.readyState<2)return;
  const {x,y,w,h}=layout,W=stage.width,H=stage.height;
@@ -48,6 +49,7 @@ function draw(s){
    order.forEach((q,i)=>{if(i)line(order[i-1],q,'#ffce58');dot(q,'#ffce58')})
   }
  }
+ if(serverResult?.skeleton)SauServer.drawSkeleton(vc,serverResult.skeleton,vid.currentTime,W,H);
  const fs=bound(Math.round(W/42),13,27);
  vc.font='bold '+fs+'px Arial';const title='SauQadam   /   '+vid.currentTime.toFixed(1)+' с'+(s?.error?'   ·   вне оценки':'');
  vc.fillStyle='#102827df';vc.fillRect(8,8,vc.measureText(title).width+20,fs+18);vc.fillStyle='#fff';vc.fillText(title,18,fs+14);
@@ -95,13 +97,13 @@ async function start(file){
  clearResult();active(true);$('vConclusion').textContent='Подготовка';
  try{
   if(file){
-   layout=null;show('stage',false);show('videoToolbar',false);show('dropper',true);
+   currentFile=file;layout=null;show('stage',false);show('videoToolbar',false);show('dropper',true);
    if(videoSrc)URL.revokeObjectURL(videoSrc);videoSrc=URL.createObjectURL(file);
    $('fileTitle').textContent=file.name;show('replaceClip',true);
    const ready=waitFor('loadeddata',ctl.signal);
    vid.src=videoSrc;vid.load();await ready;check()
   }
-  if(!Number.isFinite(vid.duration)||vid.duration<3||vid.duration>20.05)throw Error('Выберите запись от 3 до 20 секунд. Лучше всего подойдёт 10-секундный проход.');
+  if(!Number.isFinite(vid.duration)||vid.duration<3||vid.duration>60.5)throw Error('Выберите запись от 3 до 30 секунд. Лучше всего подойдёт 10-секундный проход.');
   if(!vid.videoWidth)throw Error('В файле нет доступного видеопотока.');
   const scale=Math.min(640/vid.videoWidth,480/vid.videoHeight),w=vid.videoWidth*scale,h=vid.videoHeight*scale;
   layout={x:(640-w)/2,y:(480-h)/2,w,h};
@@ -109,8 +111,35 @@ async function start(file){
   stage.width=Math.round(vid.videoWidth*ratio);stage.height=Math.round(vid.videoHeight*ratio);
   show('dropper',false);show('stage',true);show('videoToolbar',true);
   $('vSeek').max=vid.duration;vid.playbackRate=+$('vRate').value;draw(null);
+  if(currentFile&&window.SauServer){
+   // Основной режим: сервер SauQadam (SuperAnimal-Quadruped + модель Zenodo), локальный или онлайн.
+   // Если сервер недоступен, долго отвечает или ролик не проходит по лимитам — браузерный режим.
+   progress('Проверяю сервер анализа…');
+   const srv=await SauServer.available();check();
+   const why=srv.ok?SauServer.fits(currentFile,vid.duration,srv):srv.reason;
+   if(!why){
+    phase='server';$('vConclusion').textContent='Анализ на сервере';
+    $('vTip').textContent=srv.remote?'Ролик отправлен на сервер SauQadam (Hugging Face) и удаляется сразу после обработки.':
+     'Ролик обрабатывается на этом компьютере (127.0.0.1:8765) и в интернет не уходит.';
+    try{
+     const r=await SauServer.analyse(currentFile,{signal:ctl.signal,progress:(s,f)=>{if(runID===id){progress(s);$('vLoader').value=f}}});check();
+     const d=SauServer.describe(r);serverResult=r;
+     $('vConclusion').textContent=d.conclusion;$('vConclusion').style.color=d.color||'';
+     $('vBadge').textContent=d.badge;progress(d.status);$('vWarnings').textContent=d.warnings;
+     $('scoreCard').replaceChildren(SauServer.card(r));show('scoreCard',true);$('vBadge').parentElement.hidden=true;show('vFrame',true);renderNow();
+     $('vTip').textContent='Результат сервера SauQadam. Без сервера страница использует браузерный режим (RTMPose).';
+     phase='done';active(false);refreshDebug();if(activeVideo)vid.play().catch(()=>{});
+     return
+    }catch(e){
+     if(id!==runID)return;
+     notice('Сервер не смог обработать ролик: '+(e.message||e)+'. Анализирую в браузере — это медленнее, а точность ниже.')
+    }
+   }else notice(srv.none?'Онлайн-версия анализирует видео в браузере (запасная модель). Новая модель SauQadam работает с сервером при локальном запуске (см. README).':
+    'Сервер анализа недоступен: '+why+'. Анализирую в браузере — это медленнее, а точность ниже.')
+  }
+  if(vid.duration>20.05)throw Error('Браузерный режим принимает записи от 3 до 20 секунд, а сервер сейчас недоступен. Обрежьте ролик или попробуйте позже.');
   $('vTip').textContent='Идёт подготовка. Ролик не отправляется на сервер.';
-  phase='models';await loadModels(s=>{if(runID===id)progress(s)},ctl.signal);check();
+  phase='models';await loadModels(s=>{if(runID===id)progress('Загружаю модели… '+s)},ctl.signal);check();
   let source=mkCtx(640,480),poseCtx=mkCtx(256,256),len=Math.ceil(vid.duration*15-.001);
   $('vConclusion').textContent='Отслеживание позы';$('vTip').textContent='Во время анализа видео движется по кадрам. Не закрывайте вкладку.';
   phase='decode';
@@ -132,9 +161,9 @@ async function start(file){
    const current=Background.capture(source,record.error?null:record.box,layout);
    record.bg=Background.match(previous,current);previous=current;
    record.time=time;samples.push(record);draw(record);
-   $('vLoader').value=(i+1)/len;progress('Обработано кадров — '+samples.length+'. Найдено в профиль — '+samples.filter(s=>s.valid).length+'.')
+   $('vLoader').value=(i+1)/len;progress((i<len/2?'Ищу корову… ':'Ставлю точки… ')+'Кадр '+(i+1)+' из '+len+', корова в профиль — '+samples.filter(s=>s.valid).length+'.')
   }
-  phase='segment';summarize();
+  progress('Считаю походку…');phase='segment';summarize();
   $('vTip').textContent='Перемещайте ползунок, чтобы проверить положение скелета.';
   active(false);refreshDebug();show('vFrame',true);show('vMovie',!!(stage.captureStream&&window.MediaRecorder&&samples.some(s=>s.pp)));loopSeg=!!chosen;vid.currentTime=chosen?chosen.from:0;
   if(activeVideo)vid.play().catch(()=>{});

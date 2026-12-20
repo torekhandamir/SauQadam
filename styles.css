@@ -45,3 +45,26 @@ article,aside,section,.controls{min-width:0}
  #vTabs button,.tabs button{min-height:40px}
  .legend{flex-wrap:wrap}
 }
+/* SauQadam: шкала хромоты и карточка результата (серверный режим) */
+#scoreCard{margin:6px 0 10px}.sq-card{display:flex;flex-direction:column;gap:10px}
+.sq-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.sq-title strong{font-size:28px;letter-spacing:-.5px}
+.sq-level{font-weight:700;padding:3px 10px;border-radius:99px;font-size:15px}.sq-level.normal{background:#dff5e6;color:#14693a}.sq-level.watch{background:#fff3cc;color:#7a5600}.sq-level.lame{background:#fde0dc;color:#9b1c1c}.sq-level.none{background:#e9edeb;color:#4b5d5a}
+.sq-cells{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:16px}
+.sq-cell{position:relative;height:34px;border-radius:7px;background:#e7ece9;display:flex;align-items:center;justify-content:center}
+.sq-cell .sq-num{font-size:12px;font-weight:700;color:#7d8f8b}.sq-cell.on .sq-num{color:#fff}
+.sq-cell.cur{outline:3px solid #102828;outline-offset:2px;transform:scale(1.08);z-index:1}
+.sq-arrow{position:absolute;top:-21px;font-size:15px;color:#102828}
+.sq-scale.grey .sq-cell{background:repeating-linear-gradient(45deg,#e3e7e5,#e3e7e5 6px,#d7dddb 6px,#d7dddb 12px)}
+.sq-ends{display:flex;justify-content:space-between;font-size:13px;color:#546e69;margin-top:5px}
+.sq-meta{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:14px;color:#2d4a46;font-weight:600}
+.sq-hint{background:#fff7e0;border:1px solid #f1d58a;border-radius:10px;padding:9px 11px;margin:0;font-size:14px}
+.sq-sub{font-size:13px;font-weight:700;color:#546e69;text-transform:uppercase;letter-spacing:.3px;margin-top:4px}
+.sq-feat{border-top:1px solid #e3e9e5;padding-top:8px;display:flex;flex-direction:column;gap:4px}
+.sq-feat-head{display:flex;justify-content:space-between;gap:6px;align-items:center}.sq-feat-val{font-size:14px}.sq-feat small{font-size:12.5px}
+.sq-chip{font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:#e9edeb}.sq-chip.ok{background:#dff5e6;color:#14693a}.sq-chip.edge{background:#fff3cc;color:#7a5600}.sq-chip.bad{background:#fde0dc;color:#9b1c1c}
+.sq-bar{position:relative;height:10px;border-radius:5px;background:#eef1ef;margin:3px 0}
+.sq-bar i{position:absolute;top:0;height:100%}.sq-band{background:#bfe8cc;border-radius:5px}.sq-lame{width:2px;background:#c92a2a}
+.sq-dot{width:14px;height:14px;top:-2px!important;margin-left:-7px;border-radius:50%;background:#102828;border:2px solid #fff;box-shadow:0 0 0 1px #102828}.sq-dot.bad{background:#c92a2a}.sq-dot.edge{background:#d39b00}.sq-dot.ok{background:#1f9d55}
+.sq-note{color:#6b7b78}
+#shootTips{margin:10px 0}#shootTips ul{margin:8px 0 0;padding-left:20px}#shootTips li{margin:2px 0}
+.notice{background:#fff4dc;border:1px solid #f0c36a;color:#5b3d00;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:8px}.notice[hidden]{display:none}

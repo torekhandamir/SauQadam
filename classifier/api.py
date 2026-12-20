@@ -1,7 +1,7 @@
 """Local single-CSV HTTP endpoint for prototyping. Uses Python's standard library."""
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import io, json, csv
-from malai import predict
+from sauqadam import predict
 class Request(BaseHTTPRequestHandler):
     def reply(self,code,data):
         b=json.dumps(data).encode()

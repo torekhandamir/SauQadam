@@ -1,6 +1,6 @@
 """Run complete HTTP request handling in memory, without network permissions."""
 from api import Request
-from malai import HERE
+from sauqadam import HERE
 import io, json
 from types import SimpleNamespace
 class Channel:

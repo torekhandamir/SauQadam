@@ -1,0 +1,21 @@
+StratifiedGroupKFold(5), seed 111, тестовый фолд 3
+опоры 475, оставлено 463, отброшено 12:
+  healthy/cow_0078->VID_006 (high), lame/cow_0322->VID_099 (medium), healthy/cow_0443->VID_074 (medium), healthy/cow_0519->VID_058 (medium), healthy/cow_0548->VID_057 (medium), healthy/cow_0591->VID_106 (medium), healthy/cow_0595->VID_106 (high), lame/cow_0648->VID_057 (medium), healthy/cow_0805->VID_100 (medium), healthy/cow_1069->VID_106 (high), healthy/cow_1095->VID_056 (medium), lame/cow_1199->VID_058 (medium)
+привязка клипов стандартной обрезки: {'anchor_medium': 187, 'between_same_video': 480, 'anchor_high': 267, 'ambiguous': 221, 'conflicting_anchor': 12, 'edge': 1}
+видео 98, групп 37, крупнейшая 10 видео
+видео: train 78, test 20 (20.4%)
+пары сопоставления (уверенность, состояние): {('high', 'excluded'): 3, ('high', 'same'): 272, ('low', 'crossed'): 36, ('low', 'excluded'): 3, ('low', 'same'): 132, ('medium', 'excluded'): 7, ('medium', 'same'): 193}
+
+набор             часть     healthy  lame  всего  lame%  видео  | в анализе h/l
+standard_cropping train         507   431    938  45.9%     74  | 504/423
+standard_cropping test          130    92    222  41.4%     20  | 130/91
+standard_cropping excluded        6     2      8  25.0%     17  | 6/2
+black_background  train         297   237    534  44.4%     78  | 286/233
+black_background  test           78    64    142  45.1%     20  | 69/60
+
+фолды CV в обучении (клипы healthy/lame, оба набора):
+  fold 0: 210/140, групп 10
+  fold 1: 213/139, групп 3
+  fold 2: 155/219, групп 13
+  fold 3: 226/170, групп 5
+sha256 zenodo_test.csv: 3f60684d30e9e0e3cf54f5c38832b7487288977753d0059029cdec242bd63a5b

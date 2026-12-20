@@ -10,7 +10,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import roc_auc_score, average_precision_score
 import torch
 from torch import nn
-from malai import read, extract, score, HERE
+from sauqadam import read, extract, score, HERE
 
 def metrics(y,p,t):
     z=p>=t

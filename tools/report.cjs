@@ -42,7 +42,7 @@ for(const [name,mode] of jobs){
     }
     const reasons=before?(info.calls?'':!segment.sec?'side':segment.sec<2.92?'short':
       segment.travel<1.05?'travel':'quality'):segment.reasons?.join('|')||(!result.best?'no_valid_pose':'');
-    const row=[name,mode,before?'MalAI':'SauQadam',info.frames,info.detected,info.usable,
+    const row=[name,mode,before?'baseline':'SauQadam',info.frames,info.detected,info.usable,
       round(segment.sec),round(segment.travel),segment.cycles?.join('/')||'—',info.calls,info.answer,
       reasons,Object.entries(info.hist).map(([key,n])=>key+'='+n).join('|'),info.errors.join('|'),info.message];
     lines.push(row.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(','));

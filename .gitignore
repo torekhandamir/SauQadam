@@ -9,3 +9,16 @@ __pycache__/
 *.avi
 .venv/
 .local/
+data/*
+!data/README.md
+!data/splits/
+experiments/*
+!experiments/log.csv
+*.onnx
+*.pt
+*.pth
+*.ckpt
+*.joblib
+*.npz
+*.mkv
+*.m4v

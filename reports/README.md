@@ -4,7 +4,7 @@
 
 ## Что удалось воспроизвести
 
-В [PizzaPitch](https://github.com/yertayyera55-crypto/PizzaPitch) на исходном коммите ea7b7ec находились README и LICENSE. Вход для видео найден в MalAI_Team.zip, файл MalAI_Video.html, функция start(file). Вторая HTML-страница воспроизводит траектории. Оба исходника содержали одинаковые веса и код классификатора. Из MalAI_v1.zip использованы исходники, JSON и CSV. В архивах не было командного видео. Проверка на конкретном телефоне команды остаётся открытой.
+В [PizzaPitch](https://github.com/yertayyera55-crypto/PizzaPitch) на исходном коммите ea7b7ec находились README и LICENSE. Вход для видео найден в архиве команды `*_Team.zip`, страница `*_Video.html`, функция start(file). Ниже эта страница называется baseline.html. Вторая HTML-страница воспроизводит траектории. Оба исходника содержали одинаковые веса и код классификатора. Из архива первой версии `*_v1.zip` использованы исходники, JSON и CSV. В архивах не было командного видео. Проверка на конкретном телефоне команды остаётся открытой.
 
 Исходный код последовательно вызывал detect → orient → segment → infer. На N (11) все 77 кадров прошли orient, однако segment требовал travel ≥ 1,05. По оси движения середина спины сместилась всего на 0,038 медианной высоты рамки. Поэтому ни одно допустимое окно не дошло до infer. На неподвижном кадре с искусственной панорамой обнаружена обратная ошибка. Смещение 3,822 преодолело фильтр и классификатор сработал без единого шага.
 
@@ -63,7 +63,8 @@
 Выполните команды из корня проекта после подготовки моделей и Playwright. Для создания контролей нужны NumPy и FFmpeg с libx264. Исходное демо для сравнения доступно в архиве команды.
 
 ```powershell
-Expand-Archive "$HOME\Downloads\MalAI_Team.zip" .baseline/team
+Expand-Archive (Get-Item "$HOME\Downloads\*_Team.zip").FullName .baseline/team
+Get-ChildItem .baseline/team -Filter *_Video.html | Rename-Item -NewName baseline.html
 git clone https://github.com/fahimsohan/CattleLameness.git .baseline/research
 git -C .baseline/research checkout 43ebd0e27e959c3f21fe930dc9cf94dee4675bf8
 $normal = ".baseline/research/Data/Normal"
