@@ -115,11 +115,14 @@ async function start(file){
    // Основной режим: сервер SauQadam (SuperAnimal-Quadruped + модель Zenodo), локальный или онлайн.
    // Если сервер недоступен, долго отвечает или ролик не проходит по лимитам — браузерный режим.
    progress('Проверяю сервер анализа…');
-   const srv=await SauServer.available();check();
+   const srv=await SauServer.available(s=>{if(runID!==id||s<3)return;
+    $('vConclusion').textContent='Сервер просыпается';
+    progress('Сервер SauQadam просыпается после простоя, обычно это 1–2 минуты. Подождите… '+s+' с');
+    $('vTip').textContent='Онлайн-сервер выключается, когда им никто не пользуется. Следующие ролики будут обрабатываться сразу.'});check();
    const why=srv.ok?SauServer.fits(currentFile,vid.duration,srv):srv.reason;
    if(!why){
     phase='server';$('vConclusion').textContent='Анализ на сервере';
-    $('vTip').textContent=srv.remote?'Ролик отправлен на сервер SauQadam (Hugging Face) и удаляется сразу после обработки.':
+    $('vTip').textContent=srv.remote?'Ролик отправлен на онлайн-сервер SauQadam и удаляется сразу после обработки.':
      'Ролик обрабатывается на этом компьютере (127.0.0.1:8765) и в интернет не уходит.';
     try{
      const r=await SauServer.analyse(currentFile,{signal:ctl.signal,progress:(s,f)=>{if(runID===id){progress(s);$('vLoader').value=f}}});check();

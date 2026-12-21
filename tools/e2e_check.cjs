@@ -11,12 +11,12 @@ const [url,...videos]=args;
   const p=await b.newPage({viewport:{width:1280,height:1100}}),errs=[],stages=new Set();
   p.on('pageerror',e=>errs.push(e.message));
   await p.goto(url,{waitUntil:'load'});
-  await p.exposeFunction('sqStage',s=>stages.add(s.replace(/ · \d+ с$/,'').replace(/Кадр \d+ из \d+.*/,'').trim()));
+  await p.exposeFunction('sqStage',s=>stages.add(s.replace(/ · \d+ с$/,'').replace(/… \d+ с$/,'…').replace(/Кадр \d+ из \d+.*/,'').trim()));
   await p.evaluate(()=>new MutationObserver(()=>sqStage(document.getElementById('vStatus').textContent))
    .observe(document.getElementById('vStatus'),{childList:true,characterData:true,subtree:true}));
   await p.setInputFiles('#videoInput',v);
   const t0=Date.now();
-  await p.waitForFunction(()=>document.getElementById('stopClip').hidden&&!['Подготовка','Анализ на сервере','Отслеживание позы'].includes(document.getElementById('vConclusion').textContent),null,{timeout:900000});
+  await p.waitForFunction(()=>document.getElementById('stopClip').hidden&&!['Подготовка','Сервер просыпается','Анализ на сервере','Отслеживание позы'].includes(document.getElementById('vConclusion').textContent),null,{timeout:900000});
   const out=await p.evaluate(()=>({conclusion:$('vConclusion').textContent,status:$('vStatus').textContent,
    notice:$('vNotice').hidden?'':$('vNotice').textContent,mode:$('scoreCard').hidden?'браузер':'сервер',
    card:$('scoreCard').hidden?'':$('scoreCard').querySelector('.sq-title')?.textContent}));

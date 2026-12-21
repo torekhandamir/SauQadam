@@ -118,6 +118,75 @@ def test_api_limits_queue_and_cors():
     assert not re.fullmatch(rx, "https://evil.example.com") and not re.fullmatch(rx, "https://sauqadam.vercel.app.evil.com")
 
 
+def test_job_long_poll():
+    """?wait=N держит запрос открытым, пока задача не закончится (Cloud Run не урезает процессор)."""
+    import threading
+    import time
+
+    from fastapi.testclient import TestClient
+    from server import app as A
+    c = TestClient(A.app)
+    A.jobs["lp"] = {"id": "lp", "state": "running", "stage": "Ставлю точки…", "progress": 0.5, "created": time.time()}
+    try:
+        threading.Timer(0.6, lambda: A.jobs["lp"].update(state="done", result={"score": 2}, finished=time.time())).start()
+        t = time.perf_counter()
+        j = c.get("/api/jobs/lp?wait=10").json()
+        assert j["state"] == "done" and j["result"] == {"score": 2} and 0.5 < time.perf_counter() - t < 3
+        A.jobs["lp"].update(state="running")
+        t = time.perf_counter()
+        assert c.get("/api/jobs/lp?wait=0.4").json()["state"] == "running" and time.perf_counter() - t >= 0.4
+        t = time.perf_counter()
+        assert c.get("/api/jobs/lp").json()["state"] == "running" and time.perf_counter() - t < 0.3   # без wait — сразу
+        assert A.MAX_WAIT_S <= 30 and c.get("/api/jobs/nope?wait=5").status_code == 404
+    finally:
+        A.jobs.pop("lp", None)
+
+
+def test_blocking_load_opens_port_after_models():
+    """SAUQADAM_BLOCKING_LOAD=1: к первому запросу модели уже загружены (запуск в Cloud Run)."""
+    import time
+    import types
+
+    from fastapi.testclient import TestClient
+    from server import app as A
+
+    class Fake:
+        def __init__(self):
+            time.sleep(0.3)
+            self.ens = types.SimpleNamespace(w={"experiment": "fake"})
+    old = A.Pipeline, A.BLOCKING_LOAD
+    A.Pipeline, A.BLOCKING_LOAD = Fake, True
+    A.state.update(pipe=None, error=None, loaded_s=None)
+    try:
+        with TestClient(A.app) as c:          # with — запускает lifespan, как uvicorn
+            h = c.get("/api/health").json()
+        assert h["ok"] is True and h["model"] == "fake" and h["loaded_s"] >= 0.3
+    finally:
+        A.Pipeline, A.BLOCKING_LOAD = old
+        A.state.update(pipe=None, error="тест", loaded_s=None)
+
+
+def test_dockerfile_for_cloud_run():
+    """Образ для Cloud Run: порт из $PORT, модели до открытия порта, без сети, файл меньше предела 32 МиБ."""
+    import re
+    docker = (ROOT / "deploy/space/Dockerfile").read_text(encoding="utf-8")
+    assert "${PORT:-7860}" in docker and "SAUQADAM_BLOCKING_LOAD=1" in docker
+    assert "ENV HF_HUB_OFFLINE=1" in docker and "HF_HUB_OFFLINE=1 python" in docker
+    assert int(re.search(r"SAUQADAM_MAX_MB=(\d+)", docker).group(1)) <= 31
+
+
+def test_space_card_matches_image():
+    """Карточка Space: Docker, порт 7860 = порт образа по умолчанию; адрес API строится как у Hugging Face."""
+    import sys
+    card = (ROOT / "deploy/space/README.md").read_text(encoding="utf-8")
+    docker = (ROOT / "deploy/space/Dockerfile").read_text(encoding="utf-8")
+    assert "sdk: docker" in card and "app_port: 7860" in card and "${PORT:-7860}" in docker
+    sys.path.insert(0, str(ROOT / "tools"))
+    import deploy_space
+    assert deploy_space.space_url("Zhanmurat46/sauqadam") == "https://zhanmurat46-sauqadam.hf.space"
+    assert deploy_space.space_url("a_b/Sau.Qadam") == "https://a-b-sau-qadam.hf.space"
+
+
 if __name__ == "__main__":
     for name, f in list(globals().items()):
         if name.startswith("test_"):
