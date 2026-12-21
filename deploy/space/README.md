@@ -14,7 +14,7 @@ short_description: Скрининг хромоты коров по боково�
 
 API для страницы SauQadam: видео коровы сбоку → 39 точек DeepLabCut SuperAnimal-Quadruped → признаки походки → балл хромоты 1–10.
 
-- `GET /api/health` — готовность и лимиты (30 с, 50 МБ).
+- `GET /api/health` — готовность и лимиты (30 с, 30 МБ).
 - `POST /api/jobs` (multipart, поле `file`) → `{id}`.
 - `GET /api/jobs/{id}` → этап, прогресс, результат.
 

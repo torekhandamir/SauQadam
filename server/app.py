@@ -1,20 +1,27 @@
-"""Сервер SauQadam (FastAPI): локально на 127.0.0.1:8765 или онлайн в Hugging Face Space (порт 7860).
+"""Сервер SauQadam (FastAPI): локально на 127.0.0.1:8765 или онлайн в Google Cloud Run (порт 7860).
 
 GET  /api/health      — сервер готов, какие модели загружены, лимиты видео
 POST /api/jobs        — видео (multipart, поле file) -> {id}; обработка в фоне, по одному ролику
-GET  /api/jobs/{id}   — {state: queued|running|done|error, stage, progress, result, error}
+GET  /api/jobs/{id}   — {state: queued|running|done|error, stage, progress, result, error};
+                        ?wait=N — ждать до N с (не больше 25), пока задача не закончится (длинный опрос)
 Локально ещё отдаёт страницу приложения (те же файлы, что tools/serve.cjs), чтобы хватало одной команды.
 
 Переменные окружения (значения по умолчанию — для локального запуска):
   SAUQADAM_MAX_MB=200, SAUQADAM_MAX_SECONDS=60 — лимит файла и длительности (в Space: 50 и 30);
   SAUQADAM_CORS_ORIGINS — адреса страниц через запятую, кроме локальных;
   SAUQADAM_CORS_REGEX — шаблон адресов (в Space: превью и прод Vercel);
-  SAUQADAM_MAX_QUEUE=3 — сколько роликов может ждать, прежде чем сервер ответит «занят».
+  SAUQADAM_MAX_QUEUE=3 — сколько роликов может ждать, прежде чем сервер ответит «занят»;
+  SAUQADAM_BLOCKING_LOAD=1 — загрузить модели до открытия порта (Cloud Run).
+
+Cloud Run с оплатой по запросам даёт процессор, только пока открыт хотя бы один запрос. Поэтому:
+модели грузятся во время запуска контейнера (запуск оплачивается и идёт на полном процессоре),
+а страница опрашивает задачу длинными запросами ?wait=, и фоновый поток обработки не замирает.
 
 Запуск: start_server.bat или .venv/Scripts/python.exe -m uvicorn server.app:app --port 8765
 """
 from __future__ import annotations
 
+import asyncio
 import os
 import shutil
 import tempfile
@@ -37,6 +44,8 @@ MAX_MB = int(os.environ.get("SAUQADAM_MAX_MB", "200"))
 MAX_BYTES = MAX_MB * 1024 * 1024
 MAX_QUEUE = int(os.environ.get("SAUQADAM_MAX_QUEUE", "3"))
 JOB_TTL_S = 3600                              # результат хранится час, потом удаляется
+MAX_WAIT_S = 25.0                             # длинный опрос: не дольше, чем ждут прокси и браузер
+BLOCKING_LOAD = os.environ.get("SAUQADAM_BLOCKING_LOAD", "") == "1"
 LOCAL_ORIGINS = ["http://127.0.0.1:8080", "http://localhost:8080", "http://127.0.0.1:8765", "http://localhost:8765"]
 CORS_ORIGINS = LOCAL_ORIGINS + [o.strip().rstrip("/") for o in os.environ.get("SAUQADAM_CORS_ORIGINS", "").split(",") if o.strip()]
 CORS_REGEX = os.environ.get("SAUQADAM_CORS_REGEX") or None
@@ -64,7 +73,10 @@ def _load():
 
 @asynccontextmanager
 async def lifespan(_app):
-    threading.Thread(target=_load, daemon=True).start()   # страница отвечает, пока модели грузятся
+    if BLOCKING_LOAD:                         # Cloud Run: порт откроется, когда модели готовы
+        await asyncio.to_thread(_load)
+    else:                                     # локально: страница отвечает, пока модели грузятся
+        threading.Thread(target=_load, daemon=True).start()
     yield
 
 
@@ -136,9 +148,12 @@ async def create_job(file: UploadFile = File(...)):
 
 
 @app.get("/api/jobs/{job_id}")
-def get_job(job_id: str):
+async def get_job(job_id: str, wait: float = 0.0):
     if job_id not in jobs:
         raise HTTPException(404, "нет такой задачи")
+    end = time.monotonic() + min(max(wait, 0.0), MAX_WAIT_S)
+    while jobs[job_id]["state"] in ("queued", "running") and time.monotonic() < end:
+        await asyncio.sleep(0.2)
     j = dict(jobs[job_id])
     j["elapsed_s"] = (j.get("finished") or time.time()) - j.get("started", j["created"])
     return j
@@ -147,7 +162,7 @@ def get_job(job_id: str):
 @app.get("/{name:path}")
 def static(name: str):
     name = name or "index.html"
-    if name == "index.html" and not (ROOT / name).is_file():   # Space: страница живёт на Vercel
+    if name == "index.html" and not (ROOT / name).is_file():   # Cloud Run: страница живёт на Vercel
         return {"app": "SauQadam", "api": ["/api/health", "/api/jobs"], "max_mb": MAX_MB, "max_seconds": P.MAX_SECONDS}
     if name == "favicon.ico":
         return Response(status_code=204)
