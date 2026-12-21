@@ -33,11 +33,10 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from deploy_space import stage  # noqa: E402
+from deploy_space import stage, wait_health  # noqa: E402
 
 SERVICE = "sauqadam"
 REPO = "sauqadam"
@@ -63,24 +62,6 @@ def gc(*args, check=True, capture=False) -> subprocess.CompletedProcess:
 
 def value(*args) -> str:
     return subprocess.run([gcloud_path(), *args], text=True, encoding="utf-8", capture_output=True).stdout.strip()
-
-
-def wait_health(url: str, limit_s: int = 300) -> None:
-    """Первый запрос запускает контейнер и модели — замеряем холодный старт."""
-    t = time.perf_counter()
-    while time.perf_counter() - t < limit_s:
-        try:
-            with urllib.request.urlopen(url + "/api/health", timeout=limit_s) as r:
-                h = json.loads(r.read())
-            if h.get("ok"):
-                print(f"Сервер готов за {time.perf_counter() - t:.0f} с: модели {h.get('model')}, "
-                      f"загрузка моделей {h.get('loaded_s') or 0:.0f} с, лимиты {h['max_mb']} МБ / {h['max_seconds']} с")
-                return
-            print("Сервер ответил, но не готов:", h)
-        except Exception as e:  # 429/503 во время запуска — подождать
-            print("Ждём сервер:", e)
-        time.sleep(5)
-    raise SystemExit(f"Сервер не ответил за {limit_s} с: смотрите журнал в консоли Cloud Run")
 
 
 def main():

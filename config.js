@@ -1,5 +1,5 @@
 // SauQadam: где искать сервер анализа (DeepLabCut SuperAnimal + модель Zenodo).
-// Страница на Vercel обращается к серверу в Google Cloud Run, страница на localhost — к 127.0.0.1:8765.
+// Страница на Vercel обращается к онлайн-серверу (Hugging Face Space), страница на localhost — к 127.0.0.1:8765.
 // Переопределить можно в адресе страницы: ?server=https://... (или ?server=off — только браузер).
 // remoteServer подставляет tools/build_web.cjs --server при сборке для Vercel.
 globalThis.SAUQADAM_CONFIG={

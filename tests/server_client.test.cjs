@@ -42,6 +42,14 @@ test('онлайн: 503 от Google во время запуска — спро�
  assert.ok(seconds.length>=1,'пока ждём, страница получает секунды для сообщения');
 });
 
+test('онлайн: Space просыпается и отдаёт HTML — подождать и спросить снова',async()=>{
+ let n=0;
+ const html={ok:true,status:200,headers:{get:()=>'text/html; charset=utf-8'},json:async()=>{throw SyntaxError('HTML')}};
+ const S=page('https://sauqadam.vercel.app/',async()=>++n===1?html:json(HEALTH));
+ const r=await S.available();
+ assert.equal(r.ok,true);assert.equal(n,2);
+});
+
 test('онлайн: нет связи или сервер выключен — сразу ответ для перехода в браузер',async()=>{
  let n=0;
  const S=page('https://sauqadam.vercel.app/',async()=>{n++;throw TypeError('Failed to fetch')});

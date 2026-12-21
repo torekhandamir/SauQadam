@@ -71,29 +71,19 @@ node tools/build_web.cjs --server off            # или --server https://ад�
 cd .local/sauqadam; vercel deploy --prod --yes
 ```
 
-**Сервер (Google Cloud Run).** Образ — [deploy/space/Dockerfile](deploy/space/Dockerfile): Python 3.12, torch CPU 2.16, DeepLabCut 3.0.2, onnxruntime; веса YOLOv8n-seg (с проверкой sha256) и SuperAnimal скачиваются при сборке и лежат в образе; модели грузятся до открытия порта; лимиты 30 с / 30 МБ (Cloud Run принимает запрос HTTP/1 до 32 МиБ); CORS для `https://sauqadam*.vercel.app` (другие адреса — `--cors`).
+**Сервер (Hugging Face Space, основной вариант).** Образ — [deploy/space/Dockerfile](deploy/space/Dockerfile): Python 3.12, torch CPU 2.16, DeepLabCut 3.0.2, onnxruntime; веса YOLOv8n-seg (с проверкой sha256) и SuperAnimal скачиваются при сборке и лежат в образе; модели грузятся до открытия порта; лимиты 30 с / 30 МБ; CORS для `https://sauqadam*.vercel.app` (другие адреса — `--cors`). Space работает на бесплатном оборудовании CPU basic (2 vCPU, 16 ГБ), но создать Docker-Space на CPU можно только с подпиской PRO ($9 в месяц, [документация](https://huggingface.co/docs/hub/spaces-overview)).
 
-Один раз (подробно — в [docs/technical.md](docs/technical.md#8-сервер-в-google-cloud-run)): проект Google Cloud с платёжным аккаунтом и бюджетом, [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), затем
-
-```powershell
-gcloud auth login
-gcloud config set project ИМЯ_ПРОЕКТА
-gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
-```
-
-Выкладка и обновление (сборка образа в Cloud Build ~15–25 мин, затем сервис и проверка `/api/health`):
+Один раз: оформить PRO на https://huggingface.co/pro и войти с токеном write (`.venv\Scripts\hf.exe auth login`, токен вставляется в терминал). Выкладка и обновление — сборка образа на стороне Hugging Face 15–30 мин, скрипт ждёт её и проверяет `/api/health`:
 
 ```powershell
-.venv\Scripts\python.exe tools\deploy_cloudrun.py            # --dry-run — только показать команды
-node tools/build_web.cjs --server https://АДРЕС-ИЗ-ВЫВОДА
+.venv\Scripts\python.exe tools\deploy_space.py              # --dry-run — только собрать папку
+node tools/build_web.cjs --server https://zhanmurat46-sauqadam.hf.space
 cd .local/sauqadam; vercel deploy --prod --yes
 ```
 
-Настройки сервиса: оплата по запросам, 2 vCPU, 4 ГиБ, `--min-instances 0` (в простое не платим), `--max-instances 1` (задачи живут в памяти одного процесса), `--concurrency 20`, таймаут 300 с. При ~100 роликах в месяц укладывается в бесплатный уровень Cloud Run; платно только хранение образа сверх 0,5 ГиБ (центы в месяц).
+Space засыпает, если им долго не пользуются (бесплатное оборудование). Страница будит его сразу при открытии и, пока он просыпается, пишет «Сервер просыпается». Выключить: на странице Space → **Settings** → **Pause** (страница сама перейдёт в браузерный режим); удалить: **Settings** → **Delete this Space**. Подписка PRO отменяется в **Settings** → **Billing** аккаунта Hugging Face.
 
-Выключить: `gcloud run services delete sauqadam --region europe-west1` (страница сама перейдёт в браузерный режим). Удалить образы: `gcloud artifacts repositories delete sauqadam --location europe-west1`. Удалить всё сразу: удалить проект в консоли Google Cloud.
-
-`tools/deploy_space.py` выкладывает тот же образ в Hugging Face Space, но бесплатный CPU для Docker-Space теперь требует PRO.
+**Сервер (Google Cloud Run, запасной вариант).** Тот же образ выкладывает [tools/deploy_cloudrun.py](tools/deploy_cloudrun.py): оплата по запросам, 2 vCPU, 4 ГиБ, `--min-instances 0`, `--max-instances 1`, `--concurrency 20`, таймаут 300 с. При ~100 роликах в месяц укладывается в бесплатный уровень, но нужен платёжный аккаунт Google Cloud (для новых аккаунтов Google может потребовать предоплату). Подробно — в [docs/technical.md](docs/technical.md#8-онлайн-сервер).
 
 **Проверка всего пути:** `node tools/e2e_check.cjs https://sauqadam.vercel.app "ролик1.mp4" "ролик2.mp4"` — ответ, режим (сервер или браузер), этапы и время.
 

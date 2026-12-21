@@ -14,7 +14,7 @@ SauQadam по боковому видео коровы, снятому на те
 | Браузерный режим (запасной) | [vision.js](../vision.js), [gait.js](../gait.js), [stride.js](../stride.js), [classifier.js](../classifier.js), [weights.js](../weights.js) | Старая модель целиком в браузере: YOLOv8n-seg + RTMPose AP-10K → 9 признаков копыт → классификатор. |
 | Модели | `models/` (не в git), скачивает [tools/models.cjs](../tools/models.cjs) | ONNX-файлы с проверкой sha256. Свой файл `zenodo_cnn30_aug.onnx` лежит в релизе GitHub `model-v1`. |
 | Запуск | [setup.bat](../setup.bat), [start_server.bat](../start_server.bat) | Установка окружения `.venv` и моделей; запуск сервера на http://127.0.0.1:8765. |
-| Деплой | [tools/build_web.cjs](../tools/build_web.cjs), [deploy/space/Dockerfile](../deploy/space/Dockerfile), [tools/deploy_cloudrun.py](../tools/deploy_cloudrun.py) | Сборка страницы для Vercel; Docker-образ сервера и выкладка в Google Cloud Run. |
+| Деплой | [tools/build_web.cjs](../tools/build_web.cjs), [deploy/space/Dockerfile](../deploy/space/Dockerfile), [tools/deploy_space.py](../tools/deploy_space.py), [tools/deploy_cloudrun.py](../tools/deploy_cloudrun.py) | Сборка страницы для Vercel; Docker-образ сервера и выкладка в Hugging Face Space (основной) или Google Cloud Run. |
 | Проверки | [tests/](../tests/), [tools/e2e_check.cjs](../tools/e2e_check.cjs) | Модульные тесты JS и Python, сквозная проверка страницы в браузере. |
 
 ## 2. Два режима работы
@@ -59,7 +59,7 @@ ONNX Runtime Web загружается в браузер. YOLOv8n-seg нахо�
 - Это скрининг, не диагноз. Модель путает медленный шаг здоровой коровы с хромотой.
 - Нужна проверка на фермах Казахстана с разметкой ветеринара.
 - Веса SuperAnimal разрешены только для некоммерческого использования.
-- Онлайн-сервер — один экземпляр Cloud Run на CPU: один ролик за раз, после простоя просыпается 1–2 минуты.
+- Онлайн-сервер — один контейнер на CPU (Hugging Face Space): один ролик за раз, после простоя просыпается 1–2 минуты.
 
 ## 7. Как запустить и проверить
 
@@ -67,11 +67,23 @@ ONNX Runtime Web загружается в браузер. YOLOv8n-seg нахо�
 - Тесты: `node --test tests/*.test.cjs` и `.venv\Scripts\python.exe -m tests.test_server`.
 - Сквозная проверка: `node tools/e2e_check.cjs <адрес страницы> ролик1.mp4 ролик2.mp4`. Она выводит ответ, режим, этапы и время.
 
-## 8. Сервер в Google Cloud Run
+## 8. Онлайн-сервер
 
-**Почему не Vercel.** Функции Vercel на бесплатном плане: 2 ГБ памяти и 1 vCPU, до 300 с, тело запроса до 4,5 МБ, Python-функция до 500 МБ ([лимиты](https://vercel.com/docs/functions/limitations)). Наш образ с torch и DeepLabCut весит несколько гигабайт, ролики бывают до 30 МБ, а очередь задач живёт в памяти процесса. Поэтому страница остаётся на Vercel, а сервер работает в Cloud Run.
+Страница остаётся на Vercel, сервер новой модели — отдельно: основной вариант — Hugging Face Space, запасной — Google Cloud Run. Образ у них общий ([deploy/space/Dockerfile](../deploy/space/Dockerfile)).
 
-**Настройки** ([tools/deploy_cloudrun.py](../tools/deploy_cloudrun.py)):
+**Почему не Vercel.** Функции Vercel на бесплатном плане: 2 ГБ памяти и 1 vCPU, до 300 с, тело запроса до 4,5 МБ, Python-функция до 500 МБ ([лимиты](https://vercel.com/docs/functions/limitations)). Наш образ с torch и DeepLabCut весит несколько гигабайт, ролики бывают до 30 МБ, а очередь задач живёт в памяти процесса. Поэтому сервер работает отдельно.
+
+### Hugging Face Space (основной)
+
+- **Цена:** подписка PRO $9 в месяц. Оборудование CPU basic (2 vCPU, 16 ГБ) бесплатное, но без PRO Hugging Face не создаёт Space с вычислениями ([документация](https://huggingface.co/docs/hub/spaces-overview)). Других платежей нет.
+- **Выкладка:** [tools/deploy_space.py](../tools/deploy_space.py) собирает папку с образом, создаёт публичный Docker-Space, загружает файлы, ждёт сборки (15–30 мин) и проверяет `/api/health`. Адрес API: `https://<логин>-sauqadam.hf.space`.
+- **Один экземпляр:** Space — один контейнер, поэтому очередь задач в памяти работает без доработок, а процессор не урезается между запросами.
+- **Сон:** на бесплатном оборудовании Space засыпает, если им не пользуются (срок в документации не указан). Первый запрос будит его. Страница шлёт `/api/health` сразу при открытии, а ответы 502/503 и HTML-страницу «загружается» считает «просыпается» и ждёт до 3 минут.
+- **Выключить или удалить:** на странице Space → Settings → Pause или Delete this Space. Страница без сервера сама переходит в браузерный режим.
+
+### Google Cloud Run (запасной)
+
+Нужен платёжный аккаунт Google Cloud. Для новых аккаунтов Google может потребовать предоплату. Настройки ([tools/deploy_cloudrun.py](../tools/deploy_cloudrun.py)):
 
 | Настройка | Значение | Зачем |
 |---|---|---|
@@ -85,6 +97,6 @@ ONNX Runtime Web загружается в браузер. YOLOv8n-seg нахо�
 | Порт | 7860 (`--port`, переменная `PORT`) | Тот же образ годится для Hugging Face Space. |
 | Размер файла | 30 МБ | Cloud Run принимает запрос HTTP/1 до 32 МиБ. |
 
-**Холодный старт.** Веса YOLO и SuperAnimal лежат в образе (`HF_HUB_OFFLINE=1`, сеть при запуске не нужна). Страница шлёт `/api/health` сразу при открытии, ответы 429/502/503 во время запуска считает «просыпается» и ждёт до 3 минут (`healthTimeoutMs` в [config.js](../config.js)).
+**Холодный старт (оба варианта).** Веса YOLO и SuperAnimal лежат в образе (`HF_HUB_OFFLINE=1`, сеть при запуске не нужна). Страница шлёт `/api/health` сразу при открытии, ответы 429/502/503 и HTML вместо JSON во время запуска считает «просыпается» и ждёт до 3 минут (`healthTimeoutMs` в [config.js](../config.js)).
 
-**Стоимость.** Сборка образа идёт на машине e2-standard-2: бесплатно 2500 минут в месяц ([Cloud Build](https://cloud.google.com/build/pricing)). Artifact Registry хранит бесплатно 0,5 ГиБ, дальше около $0,10 за ГиБ в месяц ([цены](https://cloud.google.com/artifact-registry/pricing)); правило очистки оставляет 2 последних образа.
+**Стоимость Cloud Run.** При ~100 роликах в месяц укладывается в бесплатный уровень. Сборка образа идёт на машине e2-standard-2: бесплатно 2500 минут в месяц ([Cloud Build](https://cloud.google.com/build/pricing)). Artifact Registry хранит бесплатно 0,5 ГиБ, дальше около $0,10 за ГиБ в месяц ([цены](https://cloud.google.com/artifact-registry/pricing)); правило очистки оставляет 2 последних образа.

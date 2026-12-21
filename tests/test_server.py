@@ -175,6 +175,18 @@ def test_dockerfile_for_cloud_run():
     assert int(re.search(r"SAUQADAM_MAX_MB=(\d+)", docker).group(1)) <= 31
 
 
+def test_space_card_matches_image():
+    """Карточка Space: Docker, порт 7860 = порт образа по умолчанию; адрес API строится как у Hugging Face."""
+    import sys
+    card = (ROOT / "deploy/space/README.md").read_text(encoding="utf-8")
+    docker = (ROOT / "deploy/space/Dockerfile").read_text(encoding="utf-8")
+    assert "sdk: docker" in card and "app_port: 7860" in card and "${PORT:-7860}" in docker
+    sys.path.insert(0, str(ROOT / "tools"))
+    import deploy_space
+    assert deploy_space.space_url("Zhanmurat46/sauqadam") == "https://zhanmurat46-sauqadam.hf.space"
+    assert deploy_space.space_url("a_b/Sau.Qadam") == "https://a-b-sau-qadam.hf.space"
+
+
 if __name__ == "__main__":
     for name, f in list(globals().items()):
         if name.startswith("test_"):

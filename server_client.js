@@ -1,5 +1,5 @@
 // SauQadam: клиент сервера анализа (server/app.py) — модель Zenodo на 39 точках SuperAnimal-Quadruped.
-// Сервер: локальный 127.0.0.1:8765 или Google Cloud Run (config.js). Шкала хромоты 1–10,
+// Сервер: локальный 127.0.0.1:8765 или онлайн — Hugging Face Space или Google Cloud Run (config.js). Шкала хромоты 1–10,
 // карточка с признаками и скелет поверх видео. Если сервер недоступен, долго отвечает или ролик
 // не проходит по лимитам, video.js переходит на браузерный режим (RTMPose).
 (function(root){
@@ -22,6 +22,8 @@
    // 429/502/503 отвечает Google, пока контейнер запускается: это тоже «просыпается», спросим снова
    if(!r.ok){const up=[429,502,503].includes(r.status);
     return {ok:false,loading:up,reason:up?'сервер просыпается или перезапускается':'сервер ответил ошибкой '+r.status}}
+   // Hugging Face, пока Space просыпается, может отдать HTML-страницу вместо JSON — тоже «просыпается»
+   if(!/json/.test(r.headers?.get?.('content-type')||'application/json'))return {ok:false,loading:true,reason:'сервер просыпается'};
    const j=await r.json();
    if(j.ok)return {...j,ok:true,remote:remote()};
    return {ok:false,loading:!!j.loading,reason:j.loading?'сервер ещё загружает модели':'сервер работает без моделей ('+(j.error||'ошибка')+')'}
@@ -29,7 +31,7 @@
    return {ok:false,reason:e.name==='TimeoutError'?'сервер не ответил за '+Math.round(ms/1000)+' с':'нет связи с сервером'}
   }
  }
- // Онлайн-сервер (Cloud Run) после простоя выключен: первый запрос запускает контейнер и модели,
+ // Онлайн-сервер (Space или Cloud Run) после простоя спит: первый запрос запускает контейнер и модели,
  // ответ приходит через 1–2 минуты. wake() шлёт этот запрос сразу при открытии страницы,
  // а available() ждёт тот же запрос, а не начинает ожидание заново.
  let waking=null;
