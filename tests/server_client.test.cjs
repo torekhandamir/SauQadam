@@ -19,7 +19,7 @@ function page(href,fetch,cfg={}){
  vm.runInContext(src('server_client.js'),ctx);
  return ctx.SauServer
 }
-const json=(body,status=200)=>({ok:status<300,status,json:async()=>body});
+const json=(body,status=200)=>({ok:status<300,status,json:async()=>body,text:async()=>JSON.stringify(body)});
 const later=(ms,v)=>new Promise(ok=>setTimeout(()=>ok(v),ms));
 const HEALTH={ok:true,max_mb:30,max_seconds:30};
 
@@ -48,6 +48,15 @@ test('онлайн: Space просыпается и отдаёт HTML — под
  const S=page('https://sauqadam.vercel.app/',async()=>++n===1?html:json(HEALTH));
  const r=await S.available();
  assert.equal(r.ok,true);assert.equal(n,2);
+});
+
+test('онлайн: Space на паузе — сразу браузерный режим, без ожидания',async()=>{
+ let n=0;
+ const paused={ok:false,status:503,headers:{get:()=>'text/html; charset=utf-8'},text:async()=>'The space is paused, ask a maintainer to restart it'};
+ const S=page('https://sauqadam.vercel.app/',async()=>{n++;return paused});
+ const t=Date.now(),r=await S.available();
+ assert.equal(r.ok,false);assert.equal(r.reason,'онлайн-сервер выключен');
+ assert.ok(Date.now()-t<1000);assert.equal(n,1);
 });
 
 test('онлайн: нет связи или сервер выключен — сразу ответ для перехода в браузер',async()=>{

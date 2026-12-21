@@ -20,6 +20,8 @@
   try{
    const r=await fetch(b+'/api/health',{signal:AbortSignal.timeout(ms),cache:'no-store'});
    // 429/502/503 отвечает Google, пока контейнер запускается: это тоже «просыпается», спросим снова
+   // Space на паузе (владелец выключил) отвечает 503 «The space is paused» — ждать бесполезно
+   if(r.status===503&&/paused/i.test(await r.text().catch(()=>'')))return {ok:false,reason:'онлайн-сервер выключен'};
    if(!r.ok){const up=[429,502,503].includes(r.status);
     return {ok:false,loading:up,reason:up?'сервер просыпается или перезапускается':'сервер ответил ошибкой '+r.status}}
    // Hugging Face, пока Space просыпается, может отдать HTML-страницу вместо JSON — тоже «просыпается»
