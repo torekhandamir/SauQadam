@@ -16,7 +16,7 @@ SauQadam ищет признаки хромоты у коровы по боко�
 | L (3), хромая | «Нельзя оценить»: нет непрерывного участка ходьбы | 113 с |
 | для сравнения: те же ролики, новая модель на локальном сервере | балл 2 «Норма» / балл 7 «Вероятно хромает» | 21 с / 31 с |
 
-Когда сервер появится, страница будет отправлять на него ролики до 30 с и 50 МБ и показывать этапы «Ищу корову… Ставлю точки… Считаю походку…». Если сервер недоступен, спит, не ответил за 8 с или обрабатывает ролик дольше 4 минут, страница пишет причину и переходит в браузерный режим. Адрес сервера задаётся в [config.js](config.js) (при сборке: `node tools/build_web.cjs --server https://...`). Для проверки можно открыть страницу с `?server=https://...` или `?server=off`.
+С сервером страница отправляет на него ролики до 30 с и 30 МБ и показывает этапы «Ищу корову… Ставлю точки… Считаю походку…». Онлайн-сервер после простоя выключен: страница будит его сразу при открытии и, пока он просыпается (1–2 минуты), пишет «Сервер просыпается». Если сервер недоступен, не проснулся за 3 минуты или обрабатывает ролик дольше 4 минут, страница пишет причину и переходит в браузерный режим. Адрес сервера задаётся в [config.js](config.js) (при сборке: `node tools/build_web.cjs --server https://...`). Для проверки можно открыть страницу с `?server=https://...` или `?server=off`.
 
 ## Локально (новая модель) — на любом компьютере с Windows
 
@@ -71,7 +71,29 @@ node tools/build_web.cjs --server off            # или --server https://ад�
 cd .local/sauqadam; vercel deploy --prod --yes
 ```
 
-**Сервер (Docker)** — готов, но не выложен. [deploy/space/Dockerfile](deploy/space/Dockerfile): Python 3.12, torch CPU 2.16, DeepLabCut 3.0.2, onnxruntime; веса YOLOv8n-seg (с проверкой sha256) и SuperAnimal скачиваются при сборке; uvicorn на 7860; лимиты 30 с / 50 МБ; CORS для `https://sauqadam*.vercel.app` (другие адреса — переменная `SAUQADAM_CORS_ORIGINS`). `tools/deploy_space.py` выкладывает его в Hugging Face Space, но бесплатный CPU для Docker-Space теперь требует PRO. Тот же образ подойдёт для Google Cloud Run.
+**Сервер (Google Cloud Run).** Образ — [deploy/space/Dockerfile](deploy/space/Dockerfile): Python 3.12, torch CPU 2.16, DeepLabCut 3.0.2, onnxruntime; веса YOLOv8n-seg (с проверкой sha256) и SuperAnimal скачиваются при сборке и лежат в образе; модели грузятся до открытия порта; лимиты 30 с / 30 МБ (Cloud Run принимает запрос HTTP/1 до 32 МиБ); CORS для `https://sauqadam*.vercel.app` (другие адреса — `--cors`).
+
+Один раз (подробно — в [docs/technical.md](docs/technical.md#8-сервер-в-google-cloud-run)): проект Google Cloud с платёжным аккаунтом и бюджетом, [Google Cloud CLI](https://cloud.google.com/sdk/docs/install), затем
+
+```powershell
+gcloud auth login
+gcloud config set project ИМЯ_ПРОЕКТА
+gcloud services enable run.googleapis.com cloudbuild.googleapis.com artifactregistry.googleapis.com
+```
+
+Выкладка и обновление (сборка образа в Cloud Build ~15–25 мин, затем сервис и проверка `/api/health`):
+
+```powershell
+.venv\Scripts\python.exe tools\deploy_cloudrun.py            # --dry-run — только показать команды
+node tools/build_web.cjs --server https://АДРЕС-ИЗ-ВЫВОДА
+cd .local/sauqadam; vercel deploy --prod --yes
+```
+
+Настройки сервиса: оплата по запросам, 2 vCPU, 4 ГиБ, `--min-instances 0` (в простое не платим), `--max-instances 1` (задачи живут в памяти одного процесса), `--concurrency 20`, таймаут 300 с. При ~100 роликах в месяц укладывается в бесплатный уровень Cloud Run; платно только хранение образа сверх 0,5 ГиБ (центы в месяц).
+
+Выключить: `gcloud run services delete sauqadam --region europe-west1` (страница сама перейдёт в браузерный режим). Удалить образы: `gcloud artifacts repositories delete sauqadam --location europe-west1`. Удалить всё сразу: удалить проект в консоли Google Cloud.
+
+`tools/deploy_space.py` выкладывает тот же образ в Hugging Face Space, но бесплатный CPU для Docker-Space теперь требует PRO.
 
 **Проверка всего пути:** `node tools/e2e_check.cjs https://sauqadam.vercel.app "ролик1.mp4" "ролик2.mp4"` — ответ, режим (сервер или браузер), этапы и время.
 
