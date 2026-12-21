@@ -23,5 +23,5 @@ SauQadam — браузерное приложение, которое по бо
 
 ## Файлы
 
-- `data/`, `models/`, `experiments/` (кроме `experiments/log.csv`), видео, веса ONNX/PyTorch, pickle и `.venv/` не коммитить — они в `.gitignore`.
+- `data/`, `models/`, `experiments/` (кроме `experiments/log.csv`), видео, веса ONNX/PyTorch, pickle и `.venv/` не коммитить — они в `.gitignore`. Исключение: два ролика примеров для сайта в `examples/` (до 5 МБ каждый).
 - Временные результаты складывать в `.local/` или `experiments/`.

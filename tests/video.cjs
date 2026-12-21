@@ -15,7 +15,7 @@ async function main(){
     page.on('pageerror',err=>{errors.push(err.message);console.error(err.message)});
     await page.route('**/*',route=>{
       const u=new URL(route.request().url());
-      if(u.origin!==origin)return route.abort();
+      if(u.origin!==origin)return route.abort();   // шрифты тоже: страница работает и без них
       if(process.env.NO_WEIGHTS&&u.pathname==='/weights.js')return route.fulfill({status:404,body:''});
       return route.continue();
     });
@@ -23,11 +23,11 @@ async function main(){
     await page.evaluate(()=>{infer=()=>{throw Error('Legacy classifier invoked')}});
     for(const [i,file] of files.entries()){
       const started=Date.now(),key=id+'-'+(i+1);
-      const picker=page.waitForEvent('filechooser');
-      await page.click(i?'#replaceClip':'#pickClip');
-      await (await picker).setFiles(process.env.RENAME?{
+      // локальный сервер анализа не запущен — страница уходит в браузерный режим (video.js)
+      await page.setInputFiles('#videoInput',process.env.RENAME?{
         name:'renamed.mp4',mimeType:'video/mp4',buffer:fs.readFileSync(file)}:file);
-      assert.ok(await page.evaluate(()=>analysis&&lastPrediction===null&&$('observations').hidden));
+      await page.waitForFunction(()=>analysis,null,{timeout:30000});
+      assert.ok(await page.evaluate(()=>lastPrediction===null&&$('observations').hidden));
       await page.waitForFunction(()=>!analysis&&lastPrediction!==null,null,{timeout:900000});
       const record=await page.evaluate(()=>{
         vid.pause();
