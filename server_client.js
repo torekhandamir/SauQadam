@@ -1,9 +1,9 @@
 // SauQadam: клиент сервера анализа (server/app.py) — модель Zenodo на 39 точках SuperAnimal-Quadruped.
-// Сервер: локальный 127.0.0.1:8765 или Hugging Face Space (config.js). Шкала хромоты 1–10,
+// Сервер: локальный 127.0.0.1:8765 или Google Cloud Run (config.js). Шкала хромоты 1–10,
 // карточка с признаками и скелет поверх видео. Если сервер недоступен, долго отвечает или ролик
 // не проходит по лимитам, video.js переходит на браузерный режим (RTMPose).
 (function(root){
- const C=Object.assign({localServer:'http://127.0.0.1:8765',remoteServer:'',healthTimeoutMs:8000,jobTimeoutMs:240000,maxMb:50,maxSeconds:30},root.SAUQADAM_CONFIG||{});
+ const C=Object.assign({localServer:'http://127.0.0.1:8765',remoteServer:'',healthTimeoutMs:180000,jobTimeoutMs:240000,maxMb:30,maxSeconds:30},root.SAUQADAM_CONFIG||{});
  const isLocalPage=()=>location.protocol==='file:'||['localhost','127.0.0.1','[::1]'].includes(location.hostname);
  function base(){
   const q=new URLSearchParams(location.search).get('server');
@@ -15,21 +15,47 @@
  const remote=()=>{const b=base();return b!==''&&b!=null&&!/^https?:\/\/(127\.0\.0\.1|localhost)/.test(b)};
  const sleep=(ms,signal)=>new Promise((ok,fail)=>{const t=setTimeout(ok,ms);signal?.addEventListener('abort',()=>{clearTimeout(t);fail(Error('cancelled'))},{once:true})});
  const fail=(code,message)=>Object.assign(Error(message),{code});
- // {ok:true,...health} или {ok:false,reason:'понятная причина'}
- async function available(){
+ // один запрос /api/health: {ok:true,...health} или {ok:false,loading?,reason:'понятная причина'}
+ async function health(b,ms){
+  try{
+   const r=await fetch(b+'/api/health',{signal:AbortSignal.timeout(ms),cache:'no-store'});
+   // 429/502/503 отвечает Google, пока контейнер запускается: это тоже «просыпается», спросим снова
+   if(!r.ok){const up=[429,502,503].includes(r.status);
+    return {ok:false,loading:up,reason:up?'сервер просыпается или перезапускается':'сервер ответил ошибкой '+r.status}}
+   const j=await r.json();
+   if(j.ok)return {...j,ok:true,remote:remote()};
+   return {ok:false,loading:!!j.loading,reason:j.loading?'сервер ещё загружает модели':'сервер работает без моделей ('+(j.error||'ошибка')+')'}
+  }catch(e){
+   return {ok:false,reason:e.name==='TimeoutError'?'сервер не ответил за '+Math.round(ms/1000)+' с':'нет связи с сервером'}
+  }
+ }
+ // Онлайн-сервер (Cloud Run) после простоя выключен: первый запрос запускает контейнер и модели,
+ // ответ приходит через 1–2 минуты. wake() шлёт этот запрос сразу при открытии страницы,
+ // а available() ждёт тот же запрос, а не начинает ожидание заново.
+ let waking=null;
+ function wake(){
+  const b=base();
+  if(b==null||!remote()||waking)return waking?.p;
+  const t0=Date.now();
+  waking={t0,p:health(b,C.healthTimeoutMs).finally(()=>{waking=null})};
+  return waking.p
+ }
+ // {ok:true,...health} или {ok:false,reason}; onWait(секунды) вызывается раз в секунду, пока ждём
+ async function available(onWait){
   const b=base();
   if(b==null)return {ok:false,none:true,reason:'сервер не настроен'};
   if(!location.protocol.startsWith('http')&&b==='')return {ok:false,reason:'страница открыта как файл'};
-  const ms=remote()?C.healthTimeoutMs:1500;
+  const ms=remote()?C.healthTimeoutMs:1500,t0=waking?.t0??Date.now();
+  const tick=onWait&&setInterval(()=>onWait(Math.round((Date.now()-t0)/1000)),1000);
   try{
-   const r=await fetch(b+'/api/health',{signal:AbortSignal.timeout(ms),cache:'no-store'});
-   if(!r.ok)return {ok:false,reason:r.status===503||r.status===502?'сервер просыпается или перезапускается':'сервер ответил ошибкой '+r.status};
-   const j=await r.json();
-   if(j.ok)return {...j,ok:true,remote:remote()};
-   return {ok:false,reason:j.loading?'сервер ещё загружает модели':'сервер работает без моделей ('+(j.error||'ошибка')+')'}
-  }catch(e){
-   return {ok:false,reason:e.name==='TimeoutError'?'сервер не ответил за '+(ms/1000).toLocaleString('ru')+' с':'нет связи с сервером'}
-  }
+   for(;;){
+    const left=ms-(Date.now()-t0);
+    const j=await (waking?waking.p:remote()?wake():health(b,Math.max(1000,left)));
+    // модели ещё грузятся (локальный сервер или Space) — спросить снова, пока есть время
+    if(j.ok||!j.loading||Date.now()-t0+2000>ms)return j;
+    await sleep(2000)
+   }
+  }finally{clearInterval(tick)}
  }
  // проверка лимитов до отправки: длинный или тяжёлый ролик сервер всё равно не примет
  function fits(file,duration,info){
@@ -50,16 +76,19 @@
   const {id}=await r.json();
   let misses=0;
   for(;;){
-   await sleep(1000,signal);
    if(Date.now()>deadline)throw fail('timeout','сервер отвечает дольше '+Math.round(C.jobTimeoutMs/60000)+' мин');
-   try{r=await fetch(b+'/api/jobs/'+id,{signal,cache:'no-store'})}
-   catch(e){if(signal?.aborted)throw e;if(++misses>=5)throw fail('network','связь с сервером потеряна');continue}
+   // длинный опрос: сервер держит запрос до 4 с, пока задача идёт. Так всё время открыт хотя бы
+   // один запрос, и Cloud Run не урезает процессор. Старый сервер отвечает сразу — тогда ждём 1 с.
+   const t=Date.now();
+   try{r=await fetch(b+'/api/jobs/'+id+'?wait=4',{signal,cache:'no-store'})}
+   catch(e){if(signal?.aborted)throw e;if(++misses>=5)throw fail('network','связь с сервером потеряна');await sleep(1000,signal);continue}
    if(!r.ok)throw fail('lost','сервер потерял задачу ('+r.status+')');
    misses=0;
    const j=await r.json();
    if(j.state==='done')return j.result;
    if(j.state==='error')throw fail('error',j.error||'ошибка сервера');
-   progress?.(j.stage+' · '+Math.round(j.elapsed_s)+' с',j.progress)
+   progress?.(j.stage+' · '+Math.round(j.elapsed_s)+' с',j.progress);
+   if(Date.now()-t<500)await sleep(1000,signal)
   }
  }
  const num=(v,d=0)=>v==null||!Number.isFinite(v)?'—':v.toFixed(d).replace('.',',').replace('-','−');
@@ -160,5 +189,6 @@
   P.forEach(p=>{if(!ok(p))return;ctx.beginPath();ctx.arc(...xy(p),r*.8,0,7);
    ctx.fillStyle=p[2]>.6?'#ffffff':'#ffffff90';ctx.fill();ctx.lineWidth=r*.3;ctx.strokeStyle='#102524';ctx.stroke()})
  }
- root.SauServer={available,analyse,fits,remote,describe,card,drawSkeleton,scale};
+ root.SauServer={available,wake,analyse,fits,remote,describe,card,drawSkeleton,scale};
+ if(typeof location!=='undefined')wake();      // разбудить онлайн-сервер, пока человек выбирает ролик
 })(globalThis);
