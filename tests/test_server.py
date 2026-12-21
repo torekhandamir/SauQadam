@@ -86,6 +86,10 @@ def test_api_health_and_static():
     assert c.get("/").status_code == 200 and c.get("/server_client.js").status_code == 200
     assert c.get("/.git/config").status_code == 404 and c.get("/data/README.md").status_code == 404
     assert c.get("/config.js").status_code == 200
+    # новая страница: стили, сценарий и ролики «Попробовать на примере»
+    assert c.get("/site.css").status_code == 200 and c.get("/app.js").status_code == 200
+    ex = c.get("/examples/lame-l3.mp4")
+    assert ex.status_code == 200 and ex.headers["content-type"] == "video/mp4"
     assert h["max_mb"] == A.MAX_MB and h["max_seconds"] == A.P.MAX_SECONDS
 
 

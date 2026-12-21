@@ -49,12 +49,13 @@ BLOCKING_LOAD = os.environ.get("SAUQADAM_BLOCKING_LOAD", "") == "1"
 LOCAL_ORIGINS = ["http://127.0.0.1:8080", "http://localhost:8080", "http://127.0.0.1:8765", "http://localhost:8765"]
 CORS_ORIGINS = LOCAL_ORIGINS + [o.strip().rstrip("/") for o in os.environ.get("SAUQADAM_CORS_ORIGINS", "").split(",") if o.strip()]
 CORS_REGEX = os.environ.get("SAUQADAM_CORS_REGEX") or None
-STATIC = {"index.html", "demo.html", "styles.css", "data.js", "classifier.js", "demo.js", "vision.js",
+STATIC = {"index.html", "demo.html", "styles.css", "site.css", "app.js",
+          "examples/healthy-n2.mp4", "examples/lame-l3.mp4", "examples/healthy-n2.jpg", "examples/lame-l3.jpg", "data.js", "classifier.js", "demo.js", "vision.js",
           "background.js", "gait.js", "stride.js", "weights.js", "diagnostics.js", "video.js", "server_client.js", "config.js",
           "models/ort.min.js", "models/ort-wasm-simd-threaded.wasm", "models/ort-wasm-simd-threaded.mjs",
           "models/yolov8n-seg.onnx", "models/rtmpose-m_ap10k_256.onnx"}
 MIME = {"html": "text/html", "css": "text/css", "js": "text/javascript", "mjs": "text/javascript",
-        "wasm": "application/wasm"}
+        "wasm": "application/wasm", "mp4": "video/mp4", "jpg": "image/jpeg"}
 
 state = {"pipe": None, "error": None, "loaded_s": None}
 jobs: dict[str, dict] = {}

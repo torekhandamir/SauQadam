@@ -4,6 +4,7 @@ node_modules/
 __pycache__/
 *.pkl
 *.mp4
+!examples/*.mp4
 *.webm
 *.mov
 *.avi

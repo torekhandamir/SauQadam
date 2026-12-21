@@ -13,18 +13,21 @@ async function main(){
   await page.route('**/*',route=>{
     const url=new URL(route.request().url());
     if(url.origin===origin)return route.continue();
-    external.push(url.hostname);return route.abort();
+    // разрешены: шрифты страницы (Google Fonts) и проверка локального сервера анализа 127.0.0.1:8765 (он не запущен)
+    if(!/^fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)&&url.origin!=='http://127.0.0.1:8765')external.push(url.hostname);return route.abort();
   });
   await page.goto(origin);
+  const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
+  for(const width of [1440,820,390,375,320]){
+    await page.setViewportSize({width,height:920});
+    assert.ok(await fits(),'page overflow '+width);
+    await page.screenshot({path:'.local/ui-'+width+'.png',fullPage:true});
+  }
+  // локальный сервер анализа не запущен: страница сообщает об этом и переходит в браузерный режим
+  await page.waitForFunction(()=>$('srvState').dataset.s==='off');
+  await page.goto(origin+'/demo.html');
   for(const width of [1440,820,390,320]){
     await page.setViewportSize({width,height:920});
-    const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
-    assert.ok(await fits(),'video overflow '+width);
-    await page.screenshot({path:'.local/ui-'+width+'.png',fullPage:true});
-    await page.check('#debug');
-    await page.selectOption('#camera','static');
-    await page.selectOption('#camera','follow');
-    await page.click('#tabDemo');
     await page.setInputFiles('#file','classifier/example.csv');
     await page.waitForFunction(()=>$('animal').textContent==='Свой проход');
     await page.click('#go');
@@ -35,12 +38,11 @@ async function main(){
     await page.click('#batch');
     assert.match(await page.textContent('#metrics'),/48 из 54/);
     assert.ok(await fits(),'batch overflow '+width);
-    await page.click('#tabVideo');
-    await page.uncheck('#debug');
   }
-  await page.check('#debug');
+  await page.goto(origin);await page.setViewportSize({width:1440,height:920});
   await page.setInputFiles('#videoInput',{name:'bad.mp4',mimeType:'video/mp4',buffer:Buffer.from('bad')});
-  await page.waitForFunction(()=>$('vStatus').textContent.includes('Чтение видео'));
+  await page.waitForFunction(()=>!$('fail').hidden);
+  assert.match(await page.textContent('#failTitle'),/Не удалось прочитать видео/);
   // Locally captured, versioned poses are optional. Recheck the rendered verdict
   // and rejection messages against the real file-picker runs when available.
   for(const file of fs.readdirSync('.local').filter(p=>/^pose-.*\.json$/.test(p))){
@@ -63,6 +65,9 @@ async function main(){
   }
   if(process.argv[2]){
     await page.setInputFiles('#videoInput',process.argv[2]);
+    await page.waitForFunction(()=>!$('browser').hidden,null,{timeout:30000});
+    await page.waitForFunction(()=>/в браузере/.test($('vNotice').textContent),null,{timeout:30000});
+    await page.check('#debug');
     await page.waitForFunction(()=>phase==='done'&&!analysis,null,{timeout:240000});
     const stats=await page.evaluate(()=>({frames:samples.length,detected:samples.filter(s=>s.box).length,info:$('debugSummary').textContent}));
     console.log(stats);
@@ -96,7 +101,7 @@ async function main(){
   assert.equal(await page.textContent('#conclusion'),'Нельзя оценить');
   assert.match(await page.textContent('#note'),/Ошибка классификатора/);
   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
-  console.log('Passed: 1440, 820, 390, 320 px; demo, CSV, decode errors, no external requests.');
+  console.log('Passed: 1440, 820, 390, 375, 320 px; page, CSV, decode errors, no external requests except fonts.');
  }finally{await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>server.close());

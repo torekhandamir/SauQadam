@@ -9,12 +9,12 @@ const root=path.join(__dirname,'..');
 const src=f=>fs.readFileSync(path.join(root,f),'utf8');
 
 // страница в «браузере»: fetch подменён, config.js — как после tools/build_web.cjs --server
-function page(href,fetch,cfg={}){
+function page(href,fetch,cfg={},extra={}){
  const u=new URL(href);
- const ctx={location:{href,protocol:u.protocol,hostname:u.hostname,port:u.port,search:u.search},fetch,
+ const ctx={...extra,location:{href,protocol:u.protocol,hostname:u.hostname,port:u.port,search:u.search},fetch,
   setTimeout,clearTimeout,setInterval,clearInterval,AbortSignal,URLSearchParams,FormData,Blob,URL,Error,Promise};
  vm.createContext(ctx);
- vm.runInContext(src('config.js').replace("remoteServer:''","remoteServer:'https://sq.run.app'"),ctx);
+ vm.runInContext(src('config.js').replace(/remoteServer:'[^']*'/,"remoteServer:'https://sq.run.app'"),ctx);
  Object.assign(ctx.SAUQADAM_CONFIG,cfg);
  vm.runInContext(src('server_client.js'),ctx);
  return ctx.SauServer
@@ -83,7 +83,7 @@ test('локально: страница не будит сервер при з�
  assert.deepStrictEqual(calls,['http://127.0.0.1:8765/api/health']);
 });
 
-test('анализ: задача опрашивается длинными запросами ?wait=4',async()=>{
+test('анализ: задача опрашивается длинными запросами ?wait=1',async()=>{
  const calls=[];let polls=0;
  const S=page('https://sauqadam.vercel.app/',async(url,o)=>{
   calls.push((o?.method||'GET')+' '+url);
@@ -96,7 +96,37 @@ test('анализ: задача опрашивается длинными за�
  const r=await S.analyse(new Blob(['x']),{progress:s=>stages.push(s)});
  assert.deepStrictEqual(r,{score:2});
  assert.deepStrictEqual(calls.filter(c=>c.includes('/api/jobs')),['POST https://sq.run.app/api/jobs',
-  ...Array(3).fill('GET https://sq.run.app/api/jobs/j1?wait=4')]);
+  ...Array(3).fill('GET https://sq.run.app/api/jobs/j1?wait=1')]);
  assert.ok(stages.includes('Ставлю точки… · 3 с'));
  assert.ok(Date.now()-t>=1900,'старый сервер без ?wait отвечает сразу — между опросами пауза 1 с');
+});
+
+test('анализ: с upload видео уходит через XMLHttpRequest, страница получает настоящую долю отправки и «принято»',async()=>{
+ const sent=[];
+ class XHR{
+  constructor(){this.upload={};this.status=0;this.responseText=''}
+  open(m,u){this.m=m;this.u=u}
+  abort(){this.onabort?.()}
+  send(body){sent.push(this.m+' '+this.u);
+   setTimeout(()=>{for(const l of [25,75,100])this.upload.onprogress?.({lengthComputable:true,loaded:l,total:100});
+    this.status=200;this.responseText=JSON.stringify({id:'j2'});this.onload()},10)}
+ }
+ let polls=0;
+ const S=page('https://sauqadam.vercel.app/',async(url,o)=>{
+  if(url.endsWith('/api/health'))return json(HEALTH);
+  assert.notEqual(o?.method,'POST','POST должен идти через XMLHttpRequest');
+  return ++polls<2?json({state:'running',stage:'Ищу корову…',progress:.05,elapsed_s:1}):json({state:'done',result:{score:7}})
+ },{},{XMLHttpRequest:XHR});
+ const up=[],jobs=[];
+ const r=await S.analyse(new Blob(['x']),{upload:f=>up.push(f),progress:(s,f,j)=>j&&jobs.push(j.state)});
+ assert.deepStrictEqual(r,{score:7});
+ assert.deepStrictEqual(sent,['POST https://sq.run.app/api/jobs']);
+ assert.deepStrictEqual(up,[.25,.75,1]);
+ assert.deepStrictEqual(jobs,['accepted','running']);
+});
+
+test('анализ: сервер отказал при отправке через XMLHttpRequest — понятная ошибка, без зависания',async()=>{
+ class XHR{constructor(){this.upload={}}open(){}abort(){}send(){setTimeout(()=>{this.status=413;this.responseText=JSON.stringify({detail:'файл больше 30 МБ'});this.onload()},5)}}
+ const S=page('https://sauqadam.vercel.app/',async()=>json(HEALTH),{},{XMLHttpRequest:XHR});
+ await assert.rejects(S.analyse(new Blob(['x']),{upload:()=>{}}),e=>e.code==='rejected'&&/30 МБ/.test(e.message));
 });

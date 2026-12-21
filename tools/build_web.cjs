@@ -13,15 +13,16 @@ if(server!=='off'&&!/^https:\/\/[a-z0-9.-]+$/i.test(server)){
  console.error('Укажите адрес сервера: node tools/build_web.cjs --server https://... или --server off');
  process.exit(1);
 }
-const files=['index.html','demo.html','styles.css','data.js','classifier.js','demo.js','vision.js','background.js',
+const files=['index.html','demo.html','styles.css','site.css','app.js','examples/healthy-n2.mp4','examples/lame-l3.mp4','examples/healthy-n2.jpg','examples/lame-l3.jpg','data.js','classifier.js','demo.js','vision.js','background.js',
  'gait.js','stride.js','weights.js','diagnostics.js','video.js','server_client.js','config.js','LICENSE'];
-fs.rmSync(out,{recursive:true,force:true});
+// очистить сборку, но оставить привязку к проекту Vercel (.vercel)
 fs.mkdirSync(out,{recursive:true});
-for(const f of files)fs.copyFileSync(path.join(root,f),path.join(out,f));
+for(const f of fs.readdirSync(out))if(f!=='.vercel')fs.rmSync(path.join(out,f),{recursive:true,force:true});
+for(const f of files){fs.mkdirSync(path.dirname(path.join(out,f)),{recursive:true});fs.copyFileSync(path.join(root,f),path.join(out,f))}
 const cfg=path.join(out,'config.js');
 const src=fs.readFileSync(cfg,'utf8');
-if(!src.includes("remoteServer:''"))throw Error('config.js: не найдено remoteServer');
-fs.writeFileSync(cfg,src.replace("remoteServer:''",'remoteServer:'+JSON.stringify(server==='off'?'':server)));
+if(!/remoteServer:'[^']*'/.test(src))throw Error('config.js: не найдено remoteServer');
+fs.writeFileSync(cfg,src.replace(/remoteServer:'[^']*'/,'remoteServer:'+JSON.stringify(server==='off'?'':server)));
 // connect-src не ограничиваем: адрес сервера можно сменить параметром ?server=
 fs.writeFileSync(path.join(out,'vercel.json'),JSON.stringify({
  cleanUrls:true,
