@@ -68,30 +68,49 @@
   if(duration>sec+.5)return 'ролик '+duration.toFixed(0)+' с, сервер принимает до '+sec+' с';
   return null
  }
- async function analyse(file,{signal,progress}){
+ // отправка через XMLHttpRequest: только он сообщает, сколько байт уже ушло (fetch этого не умеет)
+ function post(url,fd,signal,onUpload){
+  return new Promise((ok,no)=>{
+   const x=new XMLHttpRequest();
+   const abort=()=>x.abort();
+   x.open('POST',url);
+   x.upload.onprogress=e=>{if(e.lengthComputable)onUpload(e.loaded/e.total)};
+   x.onload=()=>{signal.removeEventListener('abort',abort);
+    ok({ok:x.status>=200&&x.status<300,status:x.status,json:async()=>JSON.parse(x.responseText)})};
+   x.onerror=()=>{signal.removeEventListener('abort',abort);no(TypeError('Failed to fetch'))};
+   x.onabort=()=>no(signal.reason||Error('cancelled'));
+   signal.addEventListener('abort',abort,{once:true});
+   x.send(fd)
+  })
+ }
+ // progress(текст, доля, задача): задача — сырой ответ /api/jobs/{id} (state, stage, progress, elapsed_s);
+ // upload(доля) — сколько файла уже отправлено (только в браузере с XMLHttpRequest)
+ async function analyse(file,{signal,progress,upload}){
   const b=base(),deadline=Date.now()+C.jobTimeoutMs;
   const timer=AbortSignal.timeout(C.jobTimeoutMs),both=signal?AbortSignal.any([signal,timer]):timer;
   const fd=new FormData();fd.append('file',file,file.name);
   progress?.('Загружаю видео на сервер…',0);
   let r;
-  try{r=await fetch(b+'/api/jobs',{method:'POST',body:fd,signal:both})}
+  try{r=upload&&typeof XMLHttpRequest!=='undefined'?await post(b+'/api/jobs',fd,both,upload):await fetch(b+'/api/jobs',{method:'POST',body:fd,signal:both})}
   catch(e){if(signal?.aborted)throw e;throw fail('network',timer.aborted?'сервер слишком долго принимал видео':'не удалось отправить видео')}
   if(!r.ok)throw fail('rejected','сервер не принял видео: '+((await r.json().catch(()=>({}))).detail||r.status));
   const {id}=await r.json();
+  progress?.('Сервер принял видео',0,{state:'accepted',stage:'',progress:0});
   let misses=0;
   for(;;){
    if(Date.now()>deadline)throw fail('timeout','сервер отвечает дольше '+Math.round(C.jobTimeoutMs/60000)+' мин');
-   // длинный опрос: сервер держит запрос до 4 с, пока задача идёт. Так всё время открыт хотя бы
-   // один запрос, и Cloud Run не урезает процессор. Старый сервер отвечает сразу — тогда ждём 1 с.
+   // длинный опрос: сервер держит запрос до 1 с, пока задача идёт. Так всё время открыт хотя бы
+   // один запрос, и Cloud Run не урезает процессор, а страница узнаёт о смене этапа не позже чем через 1 с.
+   // Старый сервер отвечает сразу — тогда ждём 1 с.
    const t=Date.now();
-   try{r=await fetch(b+'/api/jobs/'+id+'?wait=4',{signal,cache:'no-store'})}
+   try{r=await fetch(b+'/api/jobs/'+id+'?wait=1',{signal,cache:'no-store'})}
    catch(e){if(signal?.aborted)throw e;if(++misses>=5)throw fail('network','связь с сервером потеряна');await sleep(1000,signal);continue}
    if(!r.ok)throw fail('lost','сервер потерял задачу ('+r.status+')');
    misses=0;
    const j=await r.json();
    if(j.state==='done')return j.result;
    if(j.state==='error')throw fail('error',j.error||'ошибка сервера');
-   progress?.(j.stage+' · '+Math.round(j.elapsed_s)+' с',j.progress);
+   progress?.(j.stage+' · '+Math.round(j.elapsed_s)+' с',j.progress,j);
    if(Date.now()-t<500)await sleep(1000,signal)
   }
  }
